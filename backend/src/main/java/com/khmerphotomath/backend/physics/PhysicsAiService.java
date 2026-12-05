@@ -63,7 +63,7 @@ public class PhysicsAiService {
                         )
                 ),
                 "generationConfig", Map.of(
-                        "temperature", 0.2,
+                        "temperature", 0.1,
                         "maxOutputTokens", 8192,
                         "responseMimeType", "application/json"
                 )
@@ -72,32 +72,52 @@ public class PhysicsAiService {
         String url = "https://generativelanguage.googleapis.com/v1beta/models/"
                 + geminiModel + ":generateContent?key=" + geminiApiKey;
 
-        try {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> response = restClient.post()
-                    .uri(url)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(Map.class);
+        int maxAttempts = 3;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> response = restClient.post()
+                        .uri(url)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(body)
+                        .retrieve()
+                        .body(Map.class);
 
-            String jsonText = extractCandidateText(response);
-            return objectMapper.readValue(jsonText, PhysicsAnalyzeResponse.class);
-        } catch (RestClientResponseException ex) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "Gemini API error (" + ex.getStatusCode().value() + "): " + ex.getResponseBodyAsString(),
-                    ex
-            );
-        } catch (ResponseStatusException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            throw new ResponseStatusException(
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Failed to parse AI physics response: " + ex.getMessage(),
-                    ex
-            );
+                String jsonText = extractCandidateText(response);
+                return objectMapper.readValue(jsonText, PhysicsAnalyzeResponse.class);
+            } catch (RestClientResponseException ex) {
+                int code = ex.getStatusCode().value();
+                if ((code == 503 || code == 429) && attempt < maxAttempts) {
+                    try {
+                        Thread.sleep(1500L * attempt);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                    }
+                    continue;
+                }
+                if (code == 503) {
+                    throw new ResponseStatusException(
+                            HttpStatus.SERVICE_UNAVAILABLE,
+                            "សេវាកម្ម Gemini AI កំពុងមានអ្នកប្រើប្រាស់ច្រើនបណ្តោះអាសន្ន (503)។ សូមចុចសាកល្បងម្តងទៀតក្នុងពេលបន្តិចទៀត។",
+                            ex
+                    );
+                }
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Gemini API error (" + code + "): " + ex.getResponseBodyAsString(),
+                        ex
+                );
+            } catch (ResponseStatusException ex) {
+                throw ex;
+            } catch (Exception ex) {
+                throw new ResponseStatusException(
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        "Failed to parse AI physics response: " + ex.getMessage(),
+                        ex
+                );
+            }
         }
+        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Gemini AI temporarily unavailable.");
     }
 
     @SuppressWarnings("unchecked")
@@ -157,8 +177,12 @@ public class PhysicsAiService {
                 - Thermodynamics, Electricity & Magnetism, Waves & Optics, and Oscillations.
 
                 Analyze the physics problem(s) or question(s) in the attached image (it may be in Khmer, English, or handwritten).
-                CRITICAL:
-                - If the image contains MULTIPLE numbered problems or questions (for example: 1, 2, 3, ..., 6, 7), you MUST solve and answer EVERY SINGLE ONE — NEVER skip any!
+                CRITICAL VERIFICATION RULES (Read & verify carefully BEFORE solving to avoid mistakes):
+                1. CAREFUL READING: Read every Khmer word, number, plus/minus sign (+ / -), exponent (², ³, 10⁻³¹), subscript (₁, ₂, i, f), and unit (cm, mm, g, km/h, m/s) accurately from the image. NEVER guess or misread a sign or coefficient.
+                2. CHECK THE EXACT QUESTION: Identify exactly what each problem and sub-question (ក, ខ, គ) is asking for (e.g., displacement vs. position, velocity vector vs. speed magnitude, theory explanation vs. calculation) before choosing the formula.
+                3. UNIT CONVERSION: Explicitly convert non-SI units (e.g. 5.0 cm = 0.05 m) in the "ដោយ :" line before calculating.
+                4. DOUBLE-CHECK MATH: Verify every derivative, integral, sign, square, square root, and arithmetic result before writing "finalValue".
+                5. SOLVE ALL ITEMS: If the image contains MULTIPLE numbered problems or questions (1, 2, 3, ..., 6, 7), you MUST solve and answer EVERY SINGLE ONE — NEVER skip any!
                 - If an item is a **conceptual / theory / definition / "why" question** (សំណួរទ្រឹស្តី, ពន្យល់, ដូចម្តេច, ហេតុអ្វី), answer the question clearly and accurately in Khmer (stating the physics law/principle, explanation, and concluding with "ដូចនេះ : <direct answer>"). Do NOT invent fake numbers if no calculation is asked.
                 - If an item is a **calculation problem**, format it strictly in Cambodian Physics textbook line-by-line style (ចុះបន្ទាត់តាមជួរនីមួយៗ មិនសរសេរតគ្នាជាកថាខណ្ឌទេ):
                   យើងមាន : <general formula or vector relation>
