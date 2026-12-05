@@ -170,16 +170,17 @@ public class PhysicsAiService {
                   ដូចនេះ : <restated question> គឺ <final answer with SI unit>
 
                 Create a dedicated step in "steps" for EVERY numbered problem/question (and/or sub-question like "១. ...", "២.ក ...", "២.ខ ...").
-                In "finalValue", list the direct answer for every solved problem/question separated by newlines ("\n"). Keep "explanationKm" concise (1 short sentence). Put the concise final answer in "finalValue" and "unit".
+                In "finalValue", write the COMPLETE, full final answer for every solved problem/question separated by newlines ("\n") — NEVER abbreviate or use "..." to shorten any answer.
+                NEVER omit intermediate steps or use "..." anywhere in "steps" or "finalValue". Keep "explanationKm" concise (1 short sentence). Put the complete final answer in "finalValue" and "unit".
 
                 Return ONLY valid JSON matching this exact schema (notice how "expression" MUST use "\\n" newlines for every line):
                 {
                   "chapter": "MECHANICS | THERMODYNAMICS | ELECTRICITY | WAVES_OPTICS",
                   "titleKm": "Short Khmer title of the physics topic/problem",
                   "titleEn": "Short English title of the physics topic/problem",
-                  "problemText": "Extracted problem statement or given equations/vectors from the image",
+                  "problemText": "Full extracted problem statement or given equations/vectors from the image",
                   "equation": "Primary physics formula(s) used",
-                  "finalValue": "1) ...\\n2) ...",
+                  "finalValue": "1) F = 25.0 N\\n2) a = 6.25 m/s²",
                   "unit": "SI unit (or empty string if units are already inside finalValue)",
                   "confidence": 96,
                   "steps": [
