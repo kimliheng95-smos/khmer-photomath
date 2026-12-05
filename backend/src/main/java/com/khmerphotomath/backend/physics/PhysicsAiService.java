@@ -24,12 +24,16 @@ public class PhysicsAiService {
 
     public PhysicsAiService(
             ObjectMapper objectMapper,
+            @Value("${PHYSICS_GEMINI_API_KEY:}") String physicsGeminiApiKey,
             @Value("${GEMINI_API_KEY:}") String geminiApiKey,
             @Value("${GEMINI_MODEL:gemini-3.5-flash-lite}") String geminiModel
     ) {
         this.restClient = RestClient.create();
         this.objectMapper = objectMapper;
-        this.geminiApiKey = geminiApiKey == null ? "" : geminiApiKey.trim();
+        String resolvedKey = (physicsGeminiApiKey != null && !physicsGeminiApiKey.isBlank())
+                ? physicsGeminiApiKey
+                : geminiApiKey;
+        this.geminiApiKey = resolvedKey == null ? "" : resolvedKey.trim();
         this.geminiModel = (geminiModel == null || geminiModel.isBlank()) ? "gemini-3.5-flash-lite" : geminiModel.trim();
     }
 
@@ -152,42 +156,39 @@ public class PhysicsAiService {
                   • Vector magnitude in 3D: |r⃗| = √(x² + y² + z²) and 2D angle θ = arctan(v_y / v_x)
                 - Thermodynamics, Electricity & Magnetism, Waves & Optics, and Oscillations.
 
-                Analyze the physics problem(s) in the attached image (it may be in Khmer, English, or handwritten).
-                CRITICAL: If the image contains MULTIPLE numbered problems (for example: 1, 2, 3, 4, 5, 6, 7), you MUST solve ALL visible numbered problems in the image — NEVER stop at just the first problem!
-                Create a dedicated step in "steps" for EVERY numbered problem (and/or each sub-question like "១. ...", "២.ក ...", "២.ខ ...", "៣. ...") so that every single problem in the photo is solved completely.
-                In "finalValue", list the final answer for every solved problem separated by newlines ("\n"), e.g.:
-                1) Δr⃗ = ...
-                2) ...
+                Analyze the physics problem(s) or question(s) in the attached image (it may be in Khmer, English, or handwritten).
+                CRITICAL:
+                - If the image contains MULTIPLE numbered problems or questions (for example: 1, 2, 3, ..., 6, 7), you MUST solve and answer EVERY SINGLE ONE — NEVER skip any!
+                - If an item is a **conceptual / theory / definition / "why" question** (សំណួរទ្រឹស្តី, ពន្យល់, ដូចម្តេច, ហេតុអ្វី), answer the question clearly and accurately in Khmer (stating the physics law/principle, explanation, and concluding with "ដូចនេះ : <direct answer>"). Do NOT invent fake numbers if no calculation is asked.
+                - If an item is a **calculation problem**, format it strictly in Cambodian Physics textbook line-by-line style (ចុះបន្ទាត់តាមជួរនីមួយៗ មិនសរសេរតគ្នាជាកថាខណ្ឌទេ):
+                  យើងមាន : <general formula or vector relation>
+                  តែ : <condition, if any>
+                  នោះ : <derived formula>
+                  ដោយ : <given values / សម្មតិកម្ម with SI units>
+                  គេបាន : <substituted numbers>
+                           = <intermediate calculation> = <result with unit>
+                  ដូចនេះ : <restated question> គឺ <final answer with SI unit>
 
-                IMPORTANT — Format every solution strictly in Cambodian Physics textbook line-by-line style (ចុះបន្ទាត់តាមជួរនីមួយៗ មិនសរសេរតគ្នាជាកថាខណ្ឌទេ).
-                Inside each step's "expression", use "\n" newlines so every keyword starts on its own line, like this exact template:
-                យើងមាន : <general formula or vector relation>
-                តែ : <condition, if any>
-                នោះ : <derived formula>
-                ដោយ : <given values / សម្មតិកម្ម with SI units>
-                គេបាន : <substituted numbers>
-                         = <intermediate calculation> = <result with unit>
-                ដូចនេះ : <restated question> គឺ <final answer with SI unit>
+                Create a dedicated step in "steps" for EVERY numbered problem/question (and/or sub-question like "១. ...", "២.ក ...", "២.ខ ...").
+                In "finalValue", list the direct answer for every solved problem/question separated by newlines ("\n"). Keep "explanationKm" concise (1 short sentence). Put the concise final answer in "finalValue" and "unit".
 
-                If the problem has sub-questions (ក, ខ, គ), create one step per sub-question (with titleKm like "ក. គណនា...") and follow that exact multi-line template inside "expression". Keep "explanationKm" concise (1 short sentence). Put the concise final answer in "finalValue" and "unit".
-
-                Return ONLY valid JSON matching this exact schema:
+                Return ONLY valid JSON matching this exact schema (notice how "expression" MUST use "\\n" newlines for every line):
                 {
                   "chapter": "MECHANICS | THERMODYNAMICS | ELECTRICITY | WAVES_OPTICS",
                   "titleKm": "Short Khmer title of the physics topic/problem",
                   "titleEn": "Short English title of the physics topic/problem",
                   "problemText": "Extracted problem statement or given equations/vectors from the image",
                   "equation": "Primary physics formula(s) used",
-                  "finalValue": "Final answer expression (include vector components i⃗, j⃗, k⃗ and/or magnitude)",
-                  "unit": "SI unit (e.g. m, m/s, m/s², A, Pa, J, s, or empty string if included in finalValue)",
+                  "finalValue": "1) ...\\n2) ...",
+                  "unit": "SI unit (or empty string if units are already inside finalValue)",
                   "confidence": 96,
                   "steps": [
                     {
-                      "titleKm": "Khmer step title (e.g. គណនាវ៉ិចទ័របម្លាស់ទី Δr⃗)",
-                      "titleEn": "English step title",
-                      "expression": "Mathematical substitution, derivative, and calculation for this step",
-                      "explanationKm": "Clear Khmer explanation for students",
-                      "explanationEn": "Clear English explanation"
+                      "titleKm": "១. ក. គណនាកម្លាំងផ្គួបដែលមានអំពើលើវត្ថុ",
+                      "titleEn": "1a. Calculate the resultant force",
+                      "expression": "យើងមាន : F⃗ = F⃗₁ + F⃗₂\\nតែ : F⃗₁ ⊥ F⃗₂\\nនោះ : F = √(F₁² + F₂²)\\nដោយ : F₁ = 20.0 N, F₂ = 15.0 N\\nគេបាន : F = √((20.0)² + (15.0)²)\\n         = √(400 + 225) = 25.0 N\\nដូចនេះ : កម្លាំងផ្គួបដែលមានអំពើលើវត្ថុ គឺ F = 25.0 N",
+                      "explanationKm": "អនុវត្តតាមក្បួនបូកវ៉ិចទ័រកម្លាំងកែងគ្នា។",
+                      "explanationEn": "Apply perpendicular vector addition."
                     }
                   ]
                 }
