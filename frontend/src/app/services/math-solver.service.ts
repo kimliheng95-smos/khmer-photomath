@@ -146,9 +146,9 @@ export class MathSolverService {
 
     const normalized = this.normalize(trimmed);
 
-    // 1. លីមីត (Limits)
-    if (/^lim\s*\(/i.test(normalized)) {
-      return this.solveLimit(trimmed, normalized);
+    // 1. លីមីត (Limits — supports both lim(...) and A = lim(...) / I = lim(...))
+    if (/^(?:[A-Za-z]\s*=\s*)?lim\s*\(/i.test(normalized)) {
+      return this.solveLimit(trimmed, normalized.replace(/^[A-Za-z]\s*=\s*/i, ''));
     }
 
     // 2. អាំងតេក្រាល (Integrals)

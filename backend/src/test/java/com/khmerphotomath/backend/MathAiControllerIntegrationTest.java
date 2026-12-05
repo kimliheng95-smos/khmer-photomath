@@ -1,6 +1,10 @@
 package com.khmerphotomath.backend;
 
 import com.khmerphotomath.backend.math.Grade12MathFormatPrompt;
+import com.khmerphotomath.backend.math.MathAiService;
+import com.khmerphotomath.backend.math.dto.MathAnalyzeResponse;
+import com.khmerphotomath.backend.physics.PhysicsAiService;
+import com.khmerphotomath.backend.physics.dto.PhysicsAnalyzeRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,9 +15,14 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,11 +31,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @ActiveProfiles("test")
-@TestPropertySource(properties = "GEMINI_API_KEY=")
+@TestPropertySource(properties = {
+        "MATH_GEMINI_API_KEY=",
+        "PHYSICS_GEMINI_API_KEY="
+})
 class MathAiControllerIntegrationTest {
 
     @Autowired
     private WebApplicationContext webApplicationContext;
+
+    @Autowired
+    private MathAiService mathAiService;
+
+    @Autowired
+    private PhysicsAiService physicsAiService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     private MockMvc mockMvc;
 
@@ -63,7 +84,7 @@ class MathAiControllerIntegrationTest {
                                 }
                                 """))
                 .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.message", containsString("GEMINI_API_KEY")));
+                .andExpect(jsonPath("$.message", containsString("MATH_GEMINI_API_KEY")));
     }
 
     @Test
@@ -98,10 +119,63 @@ class MathAiControllerIntegrationTest {
         assertTrue(prompt.contains("Bin(n,p)"));
         assertTrue(prompt.contains("68%/95%/99.73%"));
 
-        // Limits, Derivatives, Integrals
+        // Limits, Derivatives, Integrals & KaTeX LaTeX formatting
         assertTrue(prompt.contains("L'Hôpital"));
         assertTrue(prompt.contains("(xˣ)'=xˣ(1+ln x)"));
         assertTrue(prompt.contains("Partial fractions"));
         assertTrue(prompt.contains("Tabular method"));
+        assertTrue(prompt.contains("\\frac{numerator}{denominator}"));
+        assertTrue(prompt.contains("\\lim_{x \\to 3}"));
+    }
+
+    @Test
+    void mathAndPhysicsKeysAreStrictlyIsolated() {
+        assertFalse(mathAiService.isConfigured());
+        ResponseStatusException physEx = assertThrows(
+                ResponseStatusException.class,
+                () -> physicsAiService.analyzeImage(new PhysicsAnalyzeRequest("dGVzdA==", "image/png", "km"))
+        );
+        assertTrue(physEx.getReason() != null && physEx.getReason().contains("PHYSICS_GEMINI_API_KEY"));
+    }
+
+    @Test
+    void repairsSingleBackslashLatexEscapesInsideJsonResponse() {
+        String brokenJson = """
+                {
+                  "grade12": true,
+                  "scopeMessageKm": "",
+                  "scopeMessageEn": "",
+                  "topic": "LIMIT",
+                  "chapterSectionKm": "លីមីត",
+                  "chapterSectionEn": "Limits",
+                  "titleKm": "គណនាលីមីត",
+                  "titleEn": "Evaluate limit",
+                  "expression": "$A = \\lim_{x \\to 0} \\frac{\\sin x}{x} + \\pi \\pm 1$",
+                  "formulaUsed": "$x \\neq 0$",
+                  "result": "$1 + \\pi \\pm 1$",
+                  "confidence": 97,
+                  "steps": [
+                    {
+                      "titleKm": "ជំហាន ១",
+                      "titleEn": "Step 1",
+                      "detailKm": "ប្រើរូបមន្ត",
+                      "detailEn": "Apply rule",
+                      "mathExpression": "យើងមាន : $\\frac{\\sqrt{x}}{\\pi} \\neq 0$\\nដូចនេះ : $\\beta = \\pm 2$"
+                    }
+                  ]
+                }
+                """.replace("\\\\", "\\");
+
+        String repaired = MathAiService.repairLatexJsonEscapes(brokenJson);
+        MathAnalyzeResponse parsed = objectMapper.readValue(repaired, MathAnalyzeResponse.class);
+        assertTrue(parsed.grade12());
+        assertEquals(1, parsed.steps().size());
+        assertTrue(parsed.expression().contains("\\pi"));
+        assertTrue(parsed.expression().contains("\\pm"));
+        assertTrue(parsed.expression().contains("\\frac"));
+        assertTrue(parsed.expression().contains("\\to"));
+        assertTrue(parsed.steps().get(0).mathExpression().contains("\n"));
+        assertTrue(parsed.steps().get(0).mathExpression().contains("\\neq"));
+        assertTrue(parsed.steps().get(0).mathExpression().contains("\\beta"));
     }
 }

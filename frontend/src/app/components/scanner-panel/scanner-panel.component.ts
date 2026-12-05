@@ -1,19 +1,19 @@
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, inject, OnDestroy, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { InputSource, SampleMathPhoto } from '../../models/math.model';
+import { InputSource } from '../../models/math.model';
 import { I18nService } from '../../services/i18n.service';
 import { MathHistoryService } from '../../services/math-history.service';
-import { MathSolverService } from '../../services/math-solver.service';
+import { latexToReadableMath } from '../../utils/math-latex.util';
+import { MathDisplayComponent } from '../math-display/math-display.component';
 
 @Component({
   selector: 'app-scanner-panel',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, MathDisplayComponent],
   templateUrl: './scanner-panel.component.html',
 })
 export class ScannerPanelComponent implements OnDestroy {
   readonly i18n = inject(I18nService);
-  readonly solver = inject(MathSolverService);
   readonly history = inject(MathHistoryService);
 
   @ViewChild('videoElement') videoElement?: ElementRef<HTMLVideoElement>;
@@ -26,8 +26,8 @@ export class ScannerPanelComponent implements OnDestroy {
   readonly aiNotice = signal<string | null>(null);
 
   readonly previewImageUrl = signal<string | null>(null);
-  readonly activeSample = signal<SampleMathPhoto | null>(null);
   readonly detectedExpression = signal<string>('');
+  readonly detectedPreviewLatex = signal<string>('');
   readonly detectedConfidence = signal<number | null>(null);
   readonly detectedSource = signal<InputSource>('UPLOAD');
 
@@ -101,7 +101,6 @@ export class ScannerPanelComponent implements OnDestroy {
     }
     this.stopCamera();
     this.activeTab.set('upload');
-    this.activeSample.set(null);
     if (capturedDataUrl) {
       this.analyzePhotoWithAi(capturedDataUrl, 'CAMERA', 'lim(x->2)(x^2 - 4)/(x - 2)');
     } else {
@@ -137,13 +136,9 @@ export class ScannerPanelComponent implements OnDestroy {
     }
   }
 
-  selectSamplePhoto(sample: SampleMathPhoto): void {
-    this.stopCamera();
-    this.aiNotice.set(null);
-    this.activeTab.set('upload');
-    this.previewImageUrl.set(null);
-    this.activeSample.set(sample);
-    this.simulateScan(sample.expression, 'UPLOAD', sample.confidence, true);
+  onDetectedInputChange(value: string): void {
+    this.detectedExpression.set(value);
+    this.detectedPreviewLatex.set(value);
   }
 
   solveDetected(): void {
@@ -169,7 +164,8 @@ export class ScannerPanelComponent implements OnDestroy {
     this.history.solveWithAiText(expr, this.detectedSource(), this.i18n.lang()).subscribe((result) => {
       this.scanning.set(false);
       if (result) {
-        this.detectedExpression.set(result.expression);
+        this.detectedPreviewLatex.set(result.expression);
+        this.detectedExpression.set(latexToReadableMath(result.expression));
         this.detectedConfidence.set(result.confidence ?? 96);
       }
     });
@@ -177,8 +173,8 @@ export class ScannerPanelComponent implements OnDestroy {
 
   clearPreview(): void {
     this.previewImageUrl.set(null);
-    this.activeSample.set(null);
     this.detectedExpression.set('');
+    this.detectedPreviewLatex.set('');
     this.detectedConfidence.set(null);
     this.aiNotice.set(null);
     this.scanning.set(false);
@@ -187,7 +183,6 @@ export class ScannerPanelComponent implements OnDestroy {
   private handleImageFile(file: File): void {
     const reader = new FileReader();
     reader.onload = () => {
-      this.activeSample.set(null);
       const dataUrl = String(reader.result);
       this.previewImageUrl.set(dataUrl);
       const inferred = this.inferExpressionFromFilename(file.name);
@@ -208,19 +203,24 @@ export class ScannerPanelComponent implements OnDestroy {
     this.history.solveWithAiImage(dataUrl, source, this.i18n.lang()).subscribe((saved) => {
       this.scanning.set(false);
       if (saved) {
-        this.detectedExpression.set(saved.expression);
+        this.detectedPreviewLatex.set(saved.expression);
+        this.detectedExpression.set(latexToReadableMath(saved.expression));
         this.detectedConfidence.set(saved.confidence ?? 96);
       } else if (!this.history.isOutOfGrade12Scope()) {
         // Keep detected input editable for instant offline fallback if AI is not configured
         if (!this.detectedExpression().trim() && fallbackExpression) {
+          this.detectedPreviewLatex.set(fallbackExpression);
           this.detectedExpression.set(fallbackExpression);
           this.detectedConfidence.set(95);
         }
-        this.aiNotice.set(
-          this.i18n.lang() === 'km'
-            ? 'AI Vision មិនទាន់អាចប្រើបានទេ (ត្រូវការ GEMINI_API_KEY ក្នុង .env.local) — អ្នកអាចវាយ/កែសមីការខាងក្រោម ហើយចុច «ដោះស្រាយឥឡូវនេះ» បានភ្លាមៗ។'
-            : 'AI Vision is currently unavailable (requires GEMINI_API_KEY in .env.local) — you can still type or edit the equation below and solve offline.',
-        );
+        // Only show missing-key setup hint when backend explicitly returned 503 unconfigured
+        if (this.history.aiConfigured() === false) {
+          this.aiNotice.set(
+            this.i18n.lang() === 'km'
+              ? 'AI Vision មិនទាន់អាចប្រើបានទេ (ត្រូវការ MATH_GEMINI_API_KEY ក្នុង .env.local) — អ្នកអាចវាយ/កែសមីការខាងក្រោម ហើយចុច «ដោះស្រាយឥឡូវនេះ» បានភ្លាមៗ។'
+              : 'AI Vision is currently unavailable (requires MATH_GEMINI_API_KEY in .env.local) — you can still type or edit the equation below and solve offline.',
+          );
+        }
       }
     });
   }

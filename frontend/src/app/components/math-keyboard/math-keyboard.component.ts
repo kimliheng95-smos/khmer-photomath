@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MathTopic } from '../../models/math.model';
 import { I18nService } from '../../services/i18n.service';
 import { MathHistoryService } from '../../services/math-history.service';
+import { MathDisplayComponent } from '../math-display/math-display.component';
 
 interface KeyButton {
   label: string;
@@ -19,7 +20,7 @@ interface QuickExample {
 
 @Component({
   selector: 'app-math-keyboard',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, MathDisplayComponent],
   templateUrl: './math-keyboard.component.html',
 })
 export class MathKeyboardComponent {
@@ -28,12 +29,12 @@ export class MathKeyboardComponent {
 
   @ViewChild('exprInput') exprInput?: ElementRef<HTMLInputElement>;
 
-  readonly expression = signal<string>('lim(x->2)(x^2 - 4)/(x - 2)');
+  readonly expression = signal<string>('A = lim(x->3)(x^3 - 5x - 12)/(2x^2 - 5x - 3)');
   readonly keypadTab = signal<'limitFunc' | 'calcDiff' | 'complexProbGeo'>('limitFunc');
 
   readonly quickExamples: QuickExample[] = [
+    { topic: 'LIMIT', label: 'A = lim(x→3) (x³−5x−12)/(2x²−5x−3)', expr: 'A = lim(x->3)(x^3 - 5x - 12)/(2x^2 - 5x - 3)' },
     { topic: 'LIMIT', label: 'lim(x→0) (2ˣ−3ˣ)/(4ˣ−5ˣ)', expr: 'lim(x->0)(2^x - 3^x)/(4^x - 5^x)' },
-    { topic: 'LIMIT', label: 'lim(x→0) ln(1+2x)/x', expr: 'lim(x->0)(ln(1 + 2x)/x)' },
     { topic: 'FUNCTION', label: "d/dx(arctan(2x))", expr: 'd/dx(arctan(2x))' },
     { topic: 'FUNCTION', label: "d/dx(xˣ)", expr: 'd/dx(x^x)' },
     { topic: 'FUNCTION', label: 'tangent(x³ − 3x, 2)', expr: 'tangent(x^3 - 3x, 2)' },

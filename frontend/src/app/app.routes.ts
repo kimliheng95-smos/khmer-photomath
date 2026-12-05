@@ -1,12 +1,13 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'scan' },
+  { path: '', pathMatch: 'full', redirectTo: 'math' },
   {
-    path: 'scan',
+    path: 'math',
     loadComponent: () =>
-      import('./pages/scan-page.component').then((m) => m.ScanPageComponent),
+      import('./pages/math-page.component').then((m) => m.MathPageComponent),
   },
+  { path: 'scan', pathMatch: 'full', redirectTo: 'math' },
   {
     path: 'keyboard',
     loadComponent: () =>
@@ -32,5 +33,5 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/formulas-page.component').then((m) => m.FormulasPageComponent),
   },
-  { path: '**', redirectTo: 'scan' },
+  { path: '**', redirectTo: 'math' },
 ];

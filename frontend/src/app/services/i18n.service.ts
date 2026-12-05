@@ -10,6 +10,7 @@ export type TranslationKey =
   | 'appTitle'
   | 'appSubtitle'
   | 'grade12Badge'
+  | 'navMath'
   | 'navScan'
   | 'navKeyboard'
   | 'navPhysics'
@@ -100,6 +101,7 @@ const DICTIONARY: Record<TranslationKey, { km: string; en: string }> = {
     km: 'ថ្នាក់ទី១២ ប៉ុណ្ណោះ',
     en: 'Grade 12 Only',
   },
+  navMath: { km: 'គណិតវិទ្យា', en: 'Math' },
   navScan: { km: 'ស្កេនរូបភាព', en: 'Scan & Upload' },
   navKeyboard: { km: 'ក្តារចុចគណិត', en: 'Math Keyboard' },
   navPhysics: { km: 'រូបវិទ្យា', en: 'Physics' },
@@ -122,8 +124,8 @@ const DICTIONARY: Record<TranslationKey, { km: string; en: string }> = {
   },
   scanTitle: { km: 'ស្កេនកាមេរ៉ា ឬ ផ្ទុករូបភាពលំហាត់ថ្នាក់ទី១២', en: 'Grade 12 Camera Scan & Upload' },
   scanSubtitle: {
-    km: 'ថតរូបលំហាត់ ឬ ជ្រើសកាតលំហាត់គំរូថ្នាក់ទី១២ ទាំង ៧ មេរៀនខាងក្រោម',
-    en: 'Capture from camera, upload a worksheet, or pick any of the 7 Grade 12 sample cards below',
+    km: 'ថតរូប ឬ ផ្ទុករូបភាពលំហាត់គណិតវិទ្យាថ្នាក់ទី១២ ដើម្បីឱ្យ AI វិភាគ និងដោះស្រាយតាមជំហាន',
+    en: 'Capture from camera or upload a Grade 12 math photo for step-by-step AI solving',
   },
   tabCamera: { km: 'កាមេរ៉ាផ្ទាល់', en: 'Live Camera' },
   tabUpload: { km: 'ផ្ទុករូបភាព', en: 'Upload Photo' },
@@ -131,8 +133,8 @@ const DICTIONARY: Record<TranslationKey, { km: string; en: string }> = {
   stopCamera: { km: 'បិទកាមេរ៉ា', en: 'Stop Camera' },
   captureAndSolve: { km: 'ចាប់រូបភាព និងដោះស្រាយ', en: 'Capture & Scan' },
   cameraUnavailable: {
-    km: 'មិនអាចប្រើកាមេរ៉ាបានទេនៅលើឧបករណ៍នេះ។ សូមប្រើការផ្ទុករូបភាព ឬ ជ្រើសរូបភាពគំរូថ្នាក់ទី១២ ខាងក្រោម។',
-    en: 'Camera access is unavailable on this device. Use Upload Photo or choose a Grade 12 sample below.',
+    km: 'មិនអាចប្រើកាមេរ៉ាបានទេនៅលើឧបករណ៍នេះ។ សូមប្រើការផ្ទុករូបភាពជំនួសវិញ។',
+    en: 'Camera access is unavailable on this device. Please use Upload Photo instead.',
   },
   dropPhotoTitle: {
     km: 'អូសរូបភាពលំហាត់ថ្នាក់ទី១២ ដាក់ទីនេះ ឬ ចុចជ្រើសឯកសារ',

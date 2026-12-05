@@ -30,10 +30,10 @@ public class MathAiService {
     @Autowired
     public MathAiService(
             ObjectMapper objectMapper,
-            @Value("${GEMINI_API_KEY:}") String geminiApiKey,
-            @Value("${GEMINI_MODEL:" + DEFAULT_MODEL + "}") String geminiModel
+            @Value("${MATH_GEMINI_API_KEY:}") String mathGeminiApiKey,
+            @Value("${MATH_GEMINI_MODEL:${GEMINI_MODEL:" + DEFAULT_MODEL + "}}") String geminiModel
     ) {
-        this(RestClient.create(), objectMapper, geminiApiKey, geminiModel);
+        this(RestClient.create(), objectMapper, mathGeminiApiKey, geminiModel);
     }
 
     MathAiService(
@@ -67,7 +67,7 @@ public class MathAiService {
         if (geminiApiKey.isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "GEMINI_API_KEY is not configured. Add GEMINI_API_KEY=... to .env.local and restart the backend."
+                    "MATH_GEMINI_API_KEY is not configured. Add MATH_GEMINI_API_KEY=... to .env.local and restart the backend."
             );
         }
 
@@ -111,7 +111,7 @@ public class MathAiService {
                     .retrieve()
                     .body(Map.class);
 
-            String jsonText = extractCandidateText(response);
+            String jsonText = repairLatexJsonEscapes(extractCandidateText(response));
             MathAnalyzeResponse parsed = objectMapper.readValue(jsonText, MathAnalyzeResponse.class);
             return normalizeResponse(parsed, request.expression());
         } catch (RestClientResponseException ex) {
@@ -199,6 +199,111 @@ public class MathAiService {
             raw = raw.replaceFirst("^```(?:json)?\\s*", "").replaceFirst("\\s*```$", "").trim();
         }
         return raw;
+    }
+
+    /**
+     * Repairs single-backslash LaTeX commands (e.g. \pi, \pm, \frac, \lim, \to, \neq, \sqrt, \right, \beta)
+     * inside JSON string literals when an LLM forgets to double-escape backslashes.
+     */
+    public static String repairLatexJsonEscapes(String json) {
+        if (json == null || json.isEmpty()) {
+            return json;
+        }
+        StringBuilder out = new StringBuilder(json.length() + 64);
+        boolean inString = false;
+        int len = json.length();
+
+        for (int i = 0; i < len; i++) {
+            char ch = json.charAt(i);
+            if (!inString) {
+                out.append(ch);
+                if (ch == '"') {
+                    inString = true;
+                }
+                continue;
+            }
+
+            if (ch == '"') {
+                out.append(ch);
+                inString = false;
+                continue;
+            }
+
+            if (ch != '\\') {
+                out.append(ch);
+                continue;
+            }
+
+            // Inside JSON string and saw a backslash
+            if (i + 1 >= len) {
+                out.append("\\\\");
+                continue;
+            }
+
+            char next = json.charAt(i + 1);
+            if (next == '\\' || next == '"' || next == '/') {
+                out.append('\\').append(next);
+                i++;
+                continue;
+            }
+
+            if (next == 'u' && i + 5 < len && isHex(json.charAt(i + 2)) && isHex(json.charAt(i + 3))
+                    && isHex(json.charAt(i + 4)) && isHex(json.charAt(i + 5))) {
+                out.append(json, i, i + 6);
+                i += 5;
+                continue;
+            }
+
+            // Distinguish real JSON control escapes (\n, \t, \f, \r, \b) from LaTeX commands (\neq, \to, \frac, \right, \beta)
+            if (next == 'n' && !matchesLatexWord(json, i + 1, "neq", "not", "nabla", "nu")) {
+                out.append("\\n");
+                i++;
+                continue;
+            }
+            if (next == 't' && !matchesLatexWord(json, i + 1, "to", "tan", "tanh", "times", "theta", "text", "triangle", "tau", "top")) {
+                out.append("\\t");
+                i++;
+                continue;
+            }
+            if (next == 'f' && !matchesLatexWord(json, i + 1, "frac", "forall", "flat")) {
+                out.append("\\f");
+                i++;
+                continue;
+            }
+            if (next == 'r' && !matchesLatexWord(json, i + 1, "right", "rightarrow", "rho", "rangle", "rceil", "rfloor")) {
+                out.append("\\r");
+                i++;
+                continue;
+            }
+            if (next == 'b' && !matchesLatexWord(json, i + 1, "beta", "bar", "binom", "begin", "big", "Big", "bigg", "bmatrix", "bot", "bullet")) {
+                out.append("\\b");
+                i++;
+                continue;
+            }
+
+            // Everything else (e.g. \pi, \pm, \perp, \lim, \sqrt, \sin, \cos, \vec, \int, \infty, \Delta, \,, \{, \}, or LaTeX \frac/\to/\neq)
+            // must be double-escaped so Jackson parses it cleanly into a literal backslash for KaTeX!
+            out.append("\\\\").append(next);
+            i++;
+        }
+
+        return out.toString();
+    }
+
+    private static boolean isHex(char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+    }
+
+    private static boolean matchesLatexWord(String s, int start, String... words) {
+        for (String w : words) {
+            if (s.regionMatches(start, w, 0, w.length())) {
+                int after = start + w.length();
+                if (after >= s.length() || !Character.isLetter(s.charAt(after))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private ImagePayload extractBase64Payload(String rawInput, String fallbackMimeType) {

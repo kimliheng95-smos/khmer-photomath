@@ -372,8 +372,8 @@ export class MathHistoryService {
     const backendMsg = httpErr?.error?.message;
     const fallback =
       language === 'km'
-        ? 'មិនអាចភ្ជាប់ទៅ AI Math បានទេ។ សូមពិនិត្យថា Backend កំពុងដំណើរការ និងបានដាក់ GEMINI_API_KEY ក្នុង .env.local (អ្នកនៅតែអាចប្រើការដោះស្រាយផ្ទាល់ក្នុងកម្មវិធីបាន)។'
-        : 'Could not reach Grade 12 Math AI. Ensure the backend is running and GEMINI_API_KEY is set in .env.local (instant offline solving still works).';
+        ? 'មិនអាចភ្ជាប់ទៅ AI Math បានទេ។ សូមពិនិត្យថា Backend កំពុងដំណើរការ និងបានដាក់ MATH_GEMINI_API_KEY ក្នុង .env.local (អ្នកនៅតែអាចប្រើការដោះស្រាយផ្ទាល់ក្នុងកម្មវិធីបាន)។'
+        : 'Could not reach Grade 12 Math AI. Ensure the backend is running and MATH_GEMINI_API_KEY is set in .env.local (instant offline solving still works).';
     this.solveError.set(backendMsg || fallback);
     return of(null);
   }
