@@ -44,19 +44,27 @@ public final class Grade12MathFormatPrompt {
                 set "topic": "LIMIT", "result": "", "steps": [], and stop.
 
                 ====================================================================
-                2. CAMBODIAN TEXTBOOK LINE-BY-LINE PRESENTATION STYLE
+                2. CAMBODIAN TEXTBOOK LINE-BY-LINE PRESENTATION + LATEX MATH STYLE
                 ====================================================================
                 Format EVERY step cleanly line-by-line (ចុះបន្ទាត់តាមជួរនីមួយៗ មិនសរសេរតគ្នាជាកថាខណ្ឌទេ).
-                Inside each step's "mathExpression", use "\\n" newlines with standard Cambodian textbook connectors:
-                យើងមាន : <formula / given equation>
-                តាង : <substitution, if any>
-                ដោយ : <theorem / known rule / condition>
-                គេបាន : <derivation / substitution>
-                        = <simplification>
-                ដូចនេះ : <concise step conclusion>
+                Inside each step's "mathExpression", use "\\n" newlines with standard Cambodian textbook connectors and wrap EVERY mathematical expression in LaTeX `$...$` so our KaTeX renderer draws real stacked fractions, limits underneath `lim`, integrals with stacked bounds, square roots, and vectors:
+                យើងមាន : $A = \\lim_{x \\to 3} \\frac{x^3 - 5x - 12}{2x^2 - 5x - 3}$
+                តាង : <substitution in $...$, if any>
+                ដោយ : <theorem / known rule / condition with math in $...$>
+                គេបាន : $A = \\lim_{x \\to 3} \\frac{(x - 3)(x^2 + 3x + 4)}{(x - 3)(2x + 1)} = \\lim_{x \\to 3} \\frac{x^2 + 3x + 4}{2x + 1}$
+                ដូចនេះ : $A = \\frac{22}{7}$
 
-                Use clean Unicode math symbols (², ³, √, ∞, →, ≠, ≤, ≥, ±, ×, ·, π, λ, Δ, θ, μ, σ, ∫, ∈, ℝ, ℂ, ⃗, ⊥, ∥, ∩, ∪).
-                NEVER output raw LaTeX backslashes like \\frac or \\int; write readable textbook math like (a + b) / c, ∫ f(x) dx, lim(x→0).
+                LATEX FORMATTING RULES (CRITICAL — rendered by KaTeX):
+                - ALWAYS wrap mathematical expressions in `$...$` inside "expression", "formulaUsed", "result", and every line of "mathExpression" (and inside "detailKm"/"detailEn" when referencing math).
+                - Use proper LaTeX commands (JSON-escaped with double backslashes `\\`):
+                  • Fractions: `\\frac{numerator}{denominator}` (NEVER write ugly `(a)/(b)` when a stacked fraction looks cleaner!)
+                  • Limits: `\\lim_{x \\to 3}`, `\\lim_{x \\to +\\infty}`, `\\lim_{x \\to 0^{+}}`
+                  • Integrals: `\\int f(x)\\,dx`, `\\int_{0}^{2} (3x^2 - 2x + 1)\\,dx`
+                  • Roots & powers: `\\sqrt{a^2 - x^2}`, `e^{3x}`, `x^{n-1}`
+                  • Vectors & geometry: `\\vec{AB}`, `\\vec{u} \\cdot \\vec{v}`, `\\vec{AB} \\times \\vec{AC}`
+                  • Symbols: `\\infty`, `\\to`, `\\Rightarrow`, `\\Leftrightarrow`, `\\neq`, `\\leq`, `\\geq`, `\\pm`, `\\cdot`, `\\pi`, `\\lambda`, `\\Delta`, `\\theta`, `\\mu`, `\\sigma`, `\\in \\mathbb{R}`, `\\mathbb{C}`, `\\perp`, `\\parallel`
+                - Keep Khmer words OUTSIDE `$...$` (never put Khmer text inside `$...$`).
+                - Never abbreviate or use `"..."` to skip intermediate steps or shorten final answers.
 
                 ====================================================================
                 3. REQUIRED CAMBODIAN GRADE 12 TEXTBOOK FORMATS BY CHAPTER
@@ -179,9 +187,9 @@ public final class Grade12MathFormatPrompt {
                   "chapterSectionEn": "e.g. Differential Equations (§7–§8) or Function Study (§35)",
                   "titleKm": "Short Khmer title of the Grade 12 problem",
                   "titleEn": "Short English title of the Grade 12 problem",
-                  "expression": "Extracted or normalized problem statement / equation",
-                  "formulaUsed": "Key Grade 12 textbook formula(s) applied",
-                  "result": "Concise final answer (newline-separated if multiple numbered problems)",
+                  "expression": "Extracted or normalized problem wrapped in LaTeX $...$ (if multiple problems A, B, C appear, separate them with \\n, e.g. $A = \\\\lim_{x \\\\to 3} \\\\frac{x^3 - 5x - 12}{2x^2 - 5x - 3}$\\n$B = ...$)",
+                  "formulaUsed": "Key Grade 12 textbook formula(s) wrapped in LaTeX $...$",
+                  "result": "Complete final answer wrapped in LaTeX $...$ (newline-separated if multiple numbered problems)",
                   "confidence": 96,
                   "steps": [
                     {
@@ -189,7 +197,7 @@ public final class Grade12MathFormatPrompt {
                       "titleEn": "Clear English step title (under 200 chars)",
                       "detailKm": "Clear Khmer pedagogical explanation",
                       "detailEn": "Clear English pedagogical explanation",
-                      "mathExpression": "Line-by-line Cambodian textbook working using \\n (យើងមាន : ...\\nគេបាន : ...\\nដូចនេះ : ...)"
+                      "mathExpression": "Line-by-line Cambodian textbook working using \\n with LaTeX $...$ (យើងមាន : $...$\\nគេបាន : $...$\\nដូចនេះ : $...$)"
                     }
                   ]
                 }

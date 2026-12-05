@@ -28,11 +28,20 @@
     <div class="p-5">
       <!-- Equation Input Display -->
       <form (ngSubmit)="solve()" class="space-y-3">
+        @if (expression().trim()) {
+          <div class="rounded-2xl bg-slate-950 px-4 py-4 text-center text-white shadow-inner ring-1 ring-slate-800">
+            <app-math-display [content]="expression()" [displayStyle]="true" [hero]="true" />
+          </div>
+        }
         <div class="rounded-2xl border-2 border-angkor-200/90 bg-slate-50/70 p-3 focus-within:border-angkor-600 focus-within:bg-white focus-within:ring-4 focus-within:ring-angkor-500/10">
           <input
             #exprInput
             type="text"
             name="mathExpression"
+            spellcheck="false"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
             [ngModel]="expression()"
             (ngModelChange)="expression.set($event)"
             [placeholder]="i18n.t('expressionPlaceholder')"

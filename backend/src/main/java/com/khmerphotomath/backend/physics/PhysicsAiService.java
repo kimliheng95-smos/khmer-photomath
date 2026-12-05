@@ -25,15 +25,11 @@ public class PhysicsAiService {
     public PhysicsAiService(
             ObjectMapper objectMapper,
             @Value("${PHYSICS_GEMINI_API_KEY:}") String physicsGeminiApiKey,
-            @Value("${GEMINI_API_KEY:}") String geminiApiKey,
             @Value("${PHYSICS_GEMINI_MODEL:gemini-3.5-flash}") String physicsGeminiModel
     ) {
         this.restClient = RestClient.create();
         this.objectMapper = objectMapper;
-        String resolvedKey = (physicsGeminiApiKey != null && !physicsGeminiApiKey.isBlank())
-                ? physicsGeminiApiKey
-                : geminiApiKey;
-        this.geminiApiKey = resolvedKey == null ? "" : resolvedKey.trim();
+        this.geminiApiKey = physicsGeminiApiKey == null ? "" : physicsGeminiApiKey.trim();
         this.geminiModel = (physicsGeminiModel == null || physicsGeminiModel.isBlank())
                 ? "gemini-3.5-flash"
                 : physicsGeminiModel.trim();
@@ -43,7 +39,7 @@ public class PhysicsAiService {
         if (geminiApiKey.isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "GEMINI_API_KEY is not configured. Add GEMINI_API_KEY=... to .env.local and restart the backend."
+                    "PHYSICS_GEMINI_API_KEY is not configured. Add PHYSICS_GEMINI_API_KEY=... to .env.local and restart the backend."
             );
         }
 

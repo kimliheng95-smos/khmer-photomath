@@ -4,10 +4,11 @@ import { RouterLink } from '@angular/router';
 import { GRADE12_TOPICS, MathGraphData, MathProblem, MathTopic } from '../../models/math.model';
 import { I18nService } from '../../services/i18n.service';
 import { MathHistoryService } from '../../services/math-history.service';
+import { MathDisplayComponent } from '../math-display/math-display.component';
 
 @Component({
   selector: 'app-solution-viewer',
-  imports: [CommonModule, DatePipe, RouterLink],
+  imports: [CommonModule, DatePipe, RouterLink, MathDisplayComponent],
   templateUrl: './solution-viewer.component.html',
 })
 export class SolutionViewerComponent {

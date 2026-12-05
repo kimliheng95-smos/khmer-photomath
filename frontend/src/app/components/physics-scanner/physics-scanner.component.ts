@@ -513,8 +513,8 @@ export class PhysicsScannerComponent implements OnDestroy {
         const msg =
           err?.error?.message ||
           (this.i18n.lang() === 'km'
-            ? 'មិនអាចភ្ជាប់ទៅ AI បានទេ។ សូមពិនិត្យថា Backend កំពុងដំណើរការ និងបានដាក់ GEMINI_API_KEY ក្នុង .env.local។'
-            : 'Could not reach Physics AI. Make sure the backend is running and GEMINI_API_KEY is set in .env.local.');
+            ? 'មិនអាចភ្ជាប់ទៅ AI រូបវិទ្យាបានទេ។ សូមពិនិត្យថា Backend កំពុងដំណើរការ និងបានដាក់ PHYSICS_GEMINI_API_KEY ក្នុង .env.local។'
+            : 'Could not reach Physics AI. Make sure the backend is running and PHYSICS_GEMINI_API_KEY is set in .env.local.');
         this.aiError.set(msg);
       },
     });

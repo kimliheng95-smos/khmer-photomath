@@ -1,3 +1,4 @@
+import { latexToReadableMath, plainMathToLatex, renderRichMathHtml } from '../utils/math-latex.util';
 import { Grade12ScopeError, MathSolverService } from './math-solver.service';
 
 describe('MathSolverService (Grade 12 Rules & 65-Page PDF Formula Book)', () => {
@@ -99,5 +100,24 @@ describe('MathSolverService (Grade 12 Rules & 65-Page PDF Formula Book)', () => 
   it('4. rejects non-Grade-12 basic arithmetic and simple linear equations', () => {
     expect(() => solver.solve('2 + 3')).toThrow(Grade12ScopeError);
     expect(() => solver.solve('2x + 6 = 14')).toThrow(Grade12ScopeError);
+  });
+
+  it('5. converts textbook limits & fractions into KaTeX LaTeX like A = lim_{x->3} (x^3-5x-12)/(2x^2-5x-3)', () => {
+    const expr = 'A = lim(x->3)(x^3 - 5x - 12)/(2x^2 - 5x - 3)';
+    const solved = solver.solve(expr);
+    expect(solved.topic).toBe('LIMIT');
+    expect(Number(solved.result)).toBeCloseTo(22 / 7, 3);
+
+    const latex = plainMathToLatex(expr);
+    expect(latex).toContain('\\lim_{x \\to 3}');
+    expect(latex).toContain('\\frac{x^3 - 5x - 12}{2x^2 - 5x - 3}');
+
+    const html = renderRichMathHtml(expr, true);
+    expect(html).toContain('katex-html');
+    expect(html).toContain('mfrac');
+    expect(html).not.toContain('katex-mathml');
+
+    const readable = latexToReadableMath('$A = \\lim_{x \\to 3} \\frac{x^3 - 5x - 12}{2x^2 - 5x - 3}$');
+    expect(readable).toBe('A = lim(x->3) (x^3 - 5x - 12)/(2x^2 - 5x - 3)');
   });
 });
