@@ -17,4 +17,3 @@ import { SolutionViewerComponent } from '../components/solution-viewer/solution-
   `,
 })
 export class ScanPageComponent {}
-
