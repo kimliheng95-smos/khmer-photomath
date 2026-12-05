@@ -8,6 +8,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { I18nService } from '../../services/i18n.service';
 import {
   PHYSICS_CHAPTERS,
@@ -145,22 +146,47 @@ import {
               />
 
               @if (previewImageUrl(); as imgUrl) {
+                <button
+                  type="button"
+                  (click)="cancelScan($event)"
+                  [title]="i18n.lang() === 'km' ? 'បោះបង់ / លុបរូបភាព' : 'Cancel / Remove image'"
+                  class="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-base font-bold text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600"
+                >
+                  ×
+                </button>
                 <img
                   [src]="imgUrl"
                   alt="Scanned physics problem"
                   class="max-h-52 w-auto rounded-xl object-contain shadow-xs"
                 />
                 @if (scanning()) {
-                  <div class="absolute inset-0 flex flex-col items-center justify-center bg-angkor-950/65 text-white backdrop-blur-xs">
+                  <div class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-angkor-950/70 text-white backdrop-blur-xs">
                     <div class="h-7 w-7 animate-spin rounded-full border-2 border-gold-300 border-t-transparent"></div>
                     <span class="mt-2 text-xs font-bold">
                       {{ i18n.lang() === 'km' ? 'កំពុងវិភាគលំហាត់រូបវិទ្យា...' : 'Analyzing physics problem...' }}
                     </span>
+                    <button
+                      type="button"
+                      (click)="cancelScan($event)"
+                      class="mt-3 inline-flex items-center gap-1 rounded-full bg-white/15 px-3.5 py-1 text-xs font-bold text-white ring-1 ring-white/30 transition hover:bg-rose-500/80"
+                    >
+                      <span>×</span>
+                      <span>{{ i18n.lang() === 'km' ? 'បោះបង់ការស្កេន' : 'Cancel Scan' }}</span>
+                    </button>
                   </div>
                 }
-                <span class="mt-3 rounded-xl bg-angkor-800 px-4 py-2 text-xs font-bold text-white shadow-xs">
-                  {{ i18n.t('changeImage') }}
-                </span>
+                <div class="mt-3 flex items-center gap-2">
+                  <span class="rounded-xl bg-angkor-800 px-4 py-2 text-xs font-bold text-white shadow-xs">
+                    {{ i18n.t('changeImage') }}
+                  </span>
+                  <button
+                    type="button"
+                    (click)="cancelScan($event)"
+                    class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 shadow-2xs transition hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    × {{ i18n.t('cancel') }}
+                  </button>
+                </div>
               } @else {
                 <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-angkor-50 text-angkor-700 ring-1 ring-angkor-200/70">
                   <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -309,12 +335,33 @@ export class PhysicsScannerComponent implements OnDestroy {
 
   private mediaStream: MediaStream | null = null;
   private scanTimer: ReturnType<typeof setTimeout> | null = null;
+  private scanSub: Subscription | null = null;
 
   ngOnDestroy(): void {
     this.stopCamera();
+    this.scanSub?.unsubscribe();
     if (this.scanTimer) {
       clearTimeout(this.scanTimer);
     }
+  }
+
+  cancelScan(event?: Event): void {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    this.scanSub?.unsubscribe();
+    this.scanSub = null;
+    if (this.scanTimer) {
+      clearTimeout(this.scanTimer);
+      this.scanTimer = null;
+    }
+    this.scanning.set(false);
+    this.previewImageUrl.set(null);
+    this.activeSampleId.set(null);
+    this.detectedText.set('');
+    this.detectedConfidence.set(null);
+    this.aiError.set(null);
   }
 
   switchTab(tab: 'upload' | 'camera'): void {
@@ -447,19 +494,22 @@ export class PhysicsScannerComponent implements OnDestroy {
   }
 
   private analyzeWithAi(dataUrl: string, source: 'CAMERA' | 'UPLOAD'): void {
+    this.scanSub?.unsubscribe();
     this.aiError.set(null);
     this.scanning.set(true);
     this.detectedSource.set(source);
 
-    this.solver.analyzeImage(dataUrl, this.i18n.lang()).subscribe({
+    this.scanSub = this.solver.analyzeImage(dataUrl, this.i18n.lang()).subscribe({
       next: (result) => {
         this.scanning.set(false);
+        this.scanSub = null;
         this.detectedText.set(result.problemText || result.equation);
         this.detectedConfidence.set(result.confidence || 95);
         this.aiSolutionDetected.emit({ result, source });
       },
       error: (err) => {
         this.scanning.set(false);
+        this.scanSub = null;
         const msg =
           err?.error?.message ||
           (this.i18n.lang() === 'km'
