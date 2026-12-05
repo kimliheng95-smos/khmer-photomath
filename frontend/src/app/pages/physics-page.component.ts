@@ -491,6 +491,20 @@ export class PhysicsPageComponent {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
 
+    // Normalize common LaTeX Greek/symbol escapes if AI emits them
+    html = html
+      .replace(/\\Delta/g, 'Δ')
+      .replace(/\\Phi/g, 'Φ')
+      .replace(/\\phi/g, 'φ')
+      .replace(/\\Omega/g, 'Ω')
+      .replace(/\\omega/g, 'ω')
+      .replace(/\\lambda/g, 'λ')
+      .replace(/\\mu/g, 'μ')
+      .replace(/\\rho/g, 'ρ')
+      .replace(/\\tau/g, 'τ')
+      .replace(/\\theta/g, 'θ')
+      .replace(/\\pi/g, 'π');
+
     // Replace combining right arrow U+20D7 or \vec{x} with CSS over-arrow
     html = html
       .replace(/\\vec\{([a-zA-Z])\}/g, '<span class="phys-vec">$1</span>')
@@ -505,7 +519,7 @@ export class PhysicsPageComponent {
       .replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>')
       .replace(/\^(-?[0-9a-zA-Z]+)/g, '<sup>$1</sup>');
 
-    // Replace Unicode & underscore subscripts with <sub>
+    // Replace Unicode & underscore subscripts (including Grade 12 Physics subscripts) with <sub>
     html = html
       .replace(/₀/g, '<sub>0</sub>')
       .replace(/₁/g, '<sub>1</sub>')
@@ -514,8 +528,13 @@ export class PhysicsPageComponent {
       .replace(/ᵢ/g, '<sub>i</sub>')
       .replace(/ₖ/g, '<sub>k</sub>')
       .replace(/ₒ/g, '<sub>o</sub>')
+      .replace(/ₘ/g, '<sub>m</sub>')
+      .replace(/ₙ/g, '<sub>n</sub>')
+      .replace(/ₚ/g, '<sub>p</sub>')
+      .replace(/ᵣ/g, '<sub>r</sub>')
+      .replace(/ₜ/g, '<sub>t</sub>')
       .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>')
-      .replace(/_(avg|[0-9]+|[ifok])\b/g, '<sub>$1</sub>');
+      .replace(/_(avg|rms|av|e1|e2|Lm|Cm|LC|[0-9]+|[a-zA-Z]{1,2})\b/g, '<sub>$1</sub>');
 
     return this.sanitizer.bypassSecurityTrustHtml(html);
   }

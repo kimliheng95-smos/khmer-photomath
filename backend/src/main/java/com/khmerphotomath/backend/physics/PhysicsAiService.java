@@ -26,7 +26,7 @@ public class PhysicsAiService {
             ObjectMapper objectMapper,
             @Value("${PHYSICS_GEMINI_API_KEY:}") String physicsGeminiApiKey,
             @Value("${GEMINI_API_KEY:}") String geminiApiKey,
-            @Value("${GEMINI_MODEL:gemini-3.5-flash-lite}") String geminiModel
+            @Value("${PHYSICS_GEMINI_MODEL:gemini-3.5-flash}") String physicsGeminiModel
     ) {
         this.restClient = RestClient.create();
         this.objectMapper = objectMapper;
@@ -34,7 +34,9 @@ public class PhysicsAiService {
                 ? physicsGeminiApiKey
                 : geminiApiKey;
         this.geminiApiKey = resolvedKey == null ? "" : resolvedKey.trim();
-        this.geminiModel = (geminiModel == null || geminiModel.isBlank()) ? "gemini-3.5-flash-lite" : geminiModel.trim();
+        this.geminiModel = (physicsGeminiModel == null || physicsGeminiModel.isBlank())
+                ? "gemini-3.5-flash"
+                : physicsGeminiModel.trim();
     }
 
     public PhysicsAnalyzeResponse analyzeImage(PhysicsAnalyzeRequest request) {
@@ -64,7 +66,7 @@ public class PhysicsAiService {
                 ),
                 "generationConfig", Map.of(
                         "temperature", 0.1,
-                        "maxOutputTokens", 8192,
+                        "maxOutputTokens", 32768,
                         "responseMimeType", "application/json"
                 )
         );
@@ -174,15 +176,19 @@ public class PhysicsAiService {
                   • Instantaneous velocity: v⃗(t) = dr⃗/dt = (dx/dt)i⃗ + (dy/dt)j⃗ + (dz/dt)k⃗
                   • Instantaneous acceleration: a⃗(t) = dv⃗/dt = (d²x/dt²)i⃗ + (d²y/dt²)j⃗ + (d²z/dt²)k⃗
                   • Vector magnitude in 3D: |r⃗| = √(x² + y² + z²) and 2D angle θ = arctan(v_y / v_x)
-                - Thermodynamics, Electricity & Magnetism, Waves & Optics, and Oscillations.
+                - Standard Grade 12 Khmer Physics Symbols & Units (Preserve these exact symbols & subscripts when scanning):
+                  • Mechanics & Waves: A (m²), a (m or m/s²), g (m/s²), K / K_av (J), k (rd/m), m / m_o (kg), M (kg/mol), N_A (mol⁻¹), v / v_rms (m/s), W / W_M / W_U (J), x_L / x_D (m), y (m), Z (m), λ (m), ω (rd/s), f (Hz), T (s), ρ (kg/m³)
+                  • Thermodynamics: P (Pa), V (m³), T / T_C / T_h (K), n (mol), R (8.314 J/mol·K), K_B (J/K), U (J), Q / Q_C / Q_h / Q_J (J), e / e_c / e_M (%)
+                  • Electricity & Magnetism: B (T), C (F), E / E_m / e (V), E_L / E_Lm / E_C / E_Cm / E_LC (J), F / F_e / F_m (N), I / I_p / I_m / i (A), L (H), l / l' / d / D (m), P / P_e1 / P_e2 / P_J (W), q / q_m (C), R (Ω), Z (Ω), τ (s), ρ (Ωm), μ_0 (Tm/A), μ_r, φ / φ_i / φ_v (rd), Φ (Wb), Rd (%).
 
                 Analyze the physics problem(s) or question(s) in the attached image (it may be in Khmer, English, or handwritten).
                 CRITICAL VERIFICATION RULES (Read & verify carefully BEFORE solving to avoid mistakes):
-                1. CAREFUL READING: Read every Khmer word, number, plus/minus sign (+ / -), exponent (², ³, 10⁻³¹), subscript (₁, ₂, i, f), and unit (cm, mm, g, km/h, m/s) accurately from the image. NEVER guess or misread a sign or coefficient.
-                2. CHECK THE EXACT QUESTION: Identify exactly what each problem and sub-question (ក, ខ, គ) is asking for (e.g., displacement vs. position, velocity vector vs. speed magnitude, theory explanation vs. calculation) before choosing the formula.
-                3. UNIT CONVERSION: Explicitly convert non-SI units (e.g. 5.0 cm = 0.05 m) in the "ដោយ :" line before calculating.
-                4. DOUBLE-CHECK MATH: Verify every derivative, integral, sign, square, square root, and arithmetic result before writing "finalValue".
-                5. SOLVE ALL ITEMS: If the image contains MULTIPLE numbered problems or questions (1, 2, 3, ..., 6, 7), you MUST solve and answer EVERY SINGLE ONE — NEVER skip any!
+                1. CAREFUL OCR & CHARACTER CHECK: Read every Khmer word (including subscripts/ជើងអក្សរ and vowels), English letter, number, plus/minus sign (+ / -), exponent (², ³, 10⁻³¹), subscript (₁, ₂, i, f, m, L, C), and unit accurately. Never confuse visually similar characters (e.g. I vs l vs 1, O vs 0, μ vs u, ω vs w, Φ vs φ, ខ vs ម, ន vs រ, ត vs ដ).
+                2. KHMER SPELLING & GRAMMAR PROOFREAD: Proofread all Khmer text you output in titleKm, problemText, explanationKm, and expression to ensure accurate Cambodian spelling and physics terminology (e.g. វ៉ិចទ័រ, បម្លាស់ទី, ល្បឿន, សំទុះ, កម្លាំង, ថាមពល, តង់ស្យុង, រេស៊ីស្តង់, អានុភាព, ប្រេកង់, ជំហានរលក, ដូចនេះ, យើងមាន, គេបាន, ដោយ, នោះ) with zero typos or broken characters.
+                3. CHECK THE EXACT QUESTION: Identify exactly what each problem and sub-question (ក, ខ, គ) is asking for (e.g., displacement vs. position, velocity vector vs. speed magnitude, theory explanation vs. calculation) before choosing the formula.
+                4. UNIT CONVERSION: Explicitly convert non-SI units (e.g. 5.0 cm = 0.05 m) in the "ដោយ :" line before calculating.
+                5. DOUBLE-CHECK MATH: Verify every derivative, integral, sign, square, square root, and arithmetic result before writing "finalValue".
+                6. SOLVE ALL ITEMS: If the image contains MULTIPLE numbered problems or questions (1, 2, 3, ..., 6, 7), you MUST solve and answer EVERY SINGLE ONE — NEVER skip any!
                 - If an item is a **conceptual / theory / definition / "why" question** (សំណួរទ្រឹស្តី, ពន្យល់, ដូចម្តេច, ហេតុអ្វី), answer the question clearly and accurately in Khmer (stating the physics law/principle, explanation, and concluding with "ដូចនេះ : <direct answer>"). Do NOT invent fake numbers if no calculation is asked.
                 - If an item is a **calculation problem**, format it strictly in Cambodian Physics textbook line-by-line style (ចុះបន្ទាត់តាមជួរនីមួយៗ មិនសរសេរតគ្នាជាកថាខណ្ឌទេ):
                   យើងមាន : <general formula or vector relation>
