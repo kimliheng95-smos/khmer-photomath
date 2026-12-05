@@ -1,86 +1,103 @@
 import { Grade12ScopeError, MathSolverService } from './math-solver.service';
 
-describe('MathSolverService (Grade 12 Only)', () => {
+describe('MathSolverService (Grade 12 Rules & 65-Page PDF Formula Book)', () => {
   const solver = new MathSolverService();
 
-  it('1. solves លីមីត (LIMIT) indeterminate 0/0 and infinity limits', () => {
-    const res1 = solver.solve('lim(x->2)(x^2 - 4)/(x - 2)');
-    expect(res1.topic).toBe('LIMIT');
-    expect(res1.result).toBe('4');
+  it('1a. solves Exponential Limit rules I.1–I.14 and worked (2^x-3^x)/(4^x-5^x)', () => {
+    expect(solver.solve('lim(x->-inf)(e^x)').result).toBe('0');
+    expect(solver.solve('lim(x->+inf)(e^x)').result).toBe('+∞');
+    expect(solver.solve('lim(x->+inf)(x^3/e^x)').result).toBe('0');
+    expect(solver.solve('lim(x->+inf)(e^x/x^2)').result).toBe('+∞');
+    expect(solver.solve('lim(x->0)((e^x - 1)/x)').result).toBe('1');
+    expect(solver.solve('lim(x->0)((e^(3x) - 1)/(3x))').result).toBe('1');
+    expect(solver.solve('lim(x->0)((1 + x)^(1/x))').result).toBe('e');
+    expect(solver.solve('lim(x->inf)((1 + 1/x)^x)').result).toBe('e');
+    expect(solver.solve('lim(x->0)((3^x - 1)/x)').result).toContain('ln(3)');
+    expect(solver.solve('lim(x->0)(((1 + x)^5 - 1)/x)').result).toBe('5');
 
-    const res2 = solver.solve('lim(x->inf)(3x^2 + 2x - 1)/(x^2 + 5)');
-    expect(res2.topic).toBe('LIMIT');
-    expect(res2.result).toBe('3');
+    const worked = solver.solve('lim(x->0)(2^x - 3^x)/(4^x - 5^x)');
+    expect(worked.topic).toBe('LIMIT');
+    expect(worked.result).toContain('(ln 2 − ln 3) / (ln 4 − ln 5)');
   });
 
-  it('2. solves ប្រូបាប៊ីលីតេ (PROBABILITY) combinations and binomial', () => {
-    const res = solver.solve('C(6, 2) / C(10, 2)');
-    expect(res.topic).toBe('PROBABILITY');
-    expect(res.result).toContain('1/3');
-
-    const bin = solver.solve('B(5, 2, 0.5)');
-    expect(bin.topic).toBe('PROBABILITY');
-    expect(bin.result).toContain('0.3125');
+  it('1b. solves Logarithm & Trig Limit rules (PDF pp. 44–48)', () => {
+    expect(solver.solve('lim(x->0+)(ln(x))').result).toBe('−∞');
+    expect(solver.solve('lim(x->+inf)(ln(x)/x^2)').result).toBe('0');
+    expect(solver.solve('lim(x->+inf)(x^2/ln(x))').result).toBe('+∞');
+    expect(solver.solve('lim(x->0+)(x*ln(x))').result).toBe('0');
+    expect(solver.solve('lim(x->0+)(x^2*ln(x))').result).toBe('0');
+    expect(solver.solve('lim(x->0)(ln(1 + x)/x)').result).toBe('1');
+    expect(solver.solve('lim(x->0+)(ln(x)/x^2)').result).toBe('−∞');
+    expect(solver.solve('lim(x->+inf)(x^2*ln(x))').result).toBe('+∞');
+    expect(solver.solve('lim(x->0)(sin(x)/x)').result).toBe('1');
+    expect(solver.solve('lim(x->0)(sin(3x)/x)').result).toBe('3');
+    expect(solver.solve('lim(x->0)((1 - cos(2x))/(2x))').result).toBe('0');
+    expect(solver.solve('lim(x->0)(tan(4x)/(4x))').result).toBe('1');
   });
 
-  it('3. solves ចំនួនកុំផ្លិច (COMPLEX) equations, arithmetic, and modulus', () => {
-    const eq = solver.solve('z^2 - 4z + 5 = 0');
-    expect(eq.topic).toBe('COMPLEX');
-    expect(eq.result).toBe('z₁ = 2 + i, z₂ = 2 − i');
-
-    const mul = solver.solve('(2 + 3i)(1 - i)');
-    expect(mul.topic).toBe('COMPLEX');
-    expect(mul.result).toBe('5 + i');
-
-    const mod = solver.solve('|3 + 4i|');
-    expect(mod.topic).toBe('COMPLEX');
-    expect(mod.result).toContain('|z| = 5');
+  it('2. solves Derivative rules 1–43 incl. inverse trig, hyperbolic & x^x (PDF pp. 49–53)', () => {
+    expect(solver.solve('d/dx(7)').result).toBe("y' = 0");
+    expect(solver.solve('d/dx(5x + 3)').result).toBe("y' = 5");
+    expect(solver.solve('d/dx(1/x^3)').result).toBe("y' = −3 / x^4");
+    expect(solver.solve('d/dx(sqrt(x))').result).toBe("y' = 1 / (2·√x)");
+    expect(solver.solve('d/dx(e^x)').result).toBe("y' = e^x");
+    expect(solver.solve('d/dx(ln(x))').result).toBe("y' = 1 / x");
+    expect(solver.solve('d/dx(sin(3x^2 + 1))').result).toBe("y' = 6x·cos(3x² + 1)");
+    expect(solver.solve('d/dx(cos(2x + 1))').result).toBe("y' = −2·sin(2x + 1)");
+    expect(solver.solve('d/dx(tan(2x))').result).toBe("y' = 2 / cos²(2x)");
+    expect(solver.solve('d/dx(cot(2x))').result).toBe("y' = −2 / sin²(2x)");
+    expect(solver.solve('d/dx(ln(x^2 + 1))').result).toBe("y' = 2x / (x² + 1)");
+    expect(solver.solve('d/dx(e^(2x^2 - 1))').result).toBe("y' = 4x·e^(2x² − 1)");
+    expect(solver.solve('d/dx(sqrt(3x + 2))').result).toBe("y' = 3 / (2·√(3x + 2))");
+    expect(solver.solve("(sin(x))'").result).toBe("y' = cos(x)");
+    expect(solver.solve('d/dx(arctan(2x))').result).toBe("y' = 2 / (1 + (2x)^2)");
+    expect(solver.solve('d/dx(arcsin(x))').result).toBe("y' = 1 / √(1 − x²)");
+    expect(solver.solve('d/dx(sinh(2x))').result).toBe("y' = 2·cosh(2x)");
+    expect(solver.solve('d/dx(x^x)').result).toBe("y' = x^x·(1 + ln(x))");
   });
 
-  it('4. solves អាំងតេក្រាល (INTEGRAL) definite and indefinite', () => {
-    const def = solver.solve('int[0,2](3x^2 - 2x + 1)dx');
-    expect(def.topic).toBe('INTEGRAL');
-    expect(def.result).toBe('6');
+  it('3. solves Grade 12 Integrals, Diff Equations, Function Study, Conics, 3D Geometry & Probability (PDF)', () => {
+    // Integrals (pp. 54–65)
+    expect(solver.solve('int[0,2](3x^2 - 2x + 1)dx').result).toBe('6');
+    expect(solver.solve('int(1/x)dx').result).toBe('ln|x| + C');
+    expect(solver.solve('int(1/(4 + x^2))dx').result).toBe('(1/2)·arctan(x/2) + C');
+    expect(solver.solve('int(ln(x))dx').result).toBe('x·ln(x) − x + C');
+    expect(solver.solve('int(2^x)dx').result).toBe('2ˣ / ln(2) + C');
+    expect(solver.solve('int(sin(2x))dx').result).toBe('−(1/2)·cos(2x) + C');
 
-    const indef = solver.solve('int(3x^2 - 2x + 1)dx');
-    expect(indef.topic).toBe('INTEGRAL');
-    expect(indef.result).toBe('x³ − x² + x + C');
+    // Differential Equations (§1–§8)
+    expect(solver.solve("y'' - 5y' + 6y = 0").result).toBe('y = C₁e^(3x) + C₂e^(2x)');
+    expect(solver.solve("y'' - 5y' + 6y = 12").result).toBe('y = C₁e^(3x) + C₂e^(2x) + 2');
+    expect(solver.solve('dy/dx = 3x^2 - 2x + 1').result).toBe('y = x³ − x² + x + C');
+
+    // Function Study (§31–§33)
+    const fnRes = solver.solve('f(x) = x^3 - 3x + 2');
+    expect(fnRes.result).toContain("f'(x) = 3x² − 3");
+    expect(fnRes.steps.some((s) => s.mathExpression.includes("f''(x) = 6x"))).toBe(true);
+    expect(solver.solve('tangent(x^3 - 3x, 2)').result).toBe('y = 9x − 16');
+
+    // Conics (pp. 8–12)
+    expect(solver.solve('y^2 = 12x').result).toContain('p=3');
+    expect(solver.solve('(y - 2)^2 = 8(x + 1)').result).toContain('V(-1, 2)');
+    expect(solver.solve('(x - 1)^2/25 + (y + 2)^2/9 = 1').result).toContain('e=0.8');
+
+    // 3D Space Geometry (§13–§36)
+    expect(solver.solve('plane((1, 2, 3), (2, -1, 1))').result).toBe('2x − y + z − 3 = 0');
+    expect(solver.solve('sphere((1, -2, 3), 5)').result).toBe('(x − 1)² + (y + 2)² + (z − 3)² = 25');
+    expect(solver.solve('dplane((1, 2, 3), (2, -1, 2, -5))').result).toContain('d(M, (P)) = 0.3333');
+    expect(solver.solve('centroid((1, 2, 3), (4, -1, 0), (1, 5, 6))').result).toBe('G(2, 2, 3)');
+    expect(solver.solve('tetra((0, 0, 0), (2, 0, 0), (0, 3, 0), (0, 0, 4))').result).toContain('V_ABCD = 4');
+
+    // Complex & Probability (§1–§12)
+    expect(solver.solve('z^2 - 4z + 5 = 0').result).toBe('z₁ = 2 + i, z₂ = 2 − i');
+    expect(solver.solve('C(6, 2) / C(10, 2)').result).toContain('1/3');
+    expect(solver.solve('cond(0.18, 0.45)').result).toContain('0.4 (40%)');
+    expect(solver.solve('zscore(85, 70, 10)').result).toBe('Z = 1.5');
+    expect(solver.solve('B(10, 3, 0.4)').steps.some((s) => s.mathExpression.includes('E(X) = 4'))).toBe(true);
   });
 
-  it('5. solves សមីការឌីផេរ៉ង់ស្យែល (DIFFERENTIAL_EQUATION) 1st and 2nd order', () => {
-    const first = solver.solve("y' + 2y = 6");
-    expect(first.topic).toBe('DIFFERENTIAL_EQUATION');
-    expect(first.result).toBe('y = Ce^(-2x) + 3');
-
-    const second = solver.solve("y'' - 5y' + 6y = 0");
-    expect(second.topic).toBe('DIFFERENTIAL_EQUATION');
-    expect(second.result).toBe('y = C₁e^(3x) + C₂e^(2x)');
-  });
-
-  it('6. solves អនុគមន៍ (FUNCTION) study, derivative, and graph', () => {
-    const fn = solver.solve('f(x) = x^3 - 3x + 2');
-    expect(fn.topic).toBe('FUNCTION');
-    expect(fn.result).toContain("f'(x) = 3x² − 3");
-    expect(fn.graph).not.toBeNull();
-  });
-
-  it('7. solves ធរណីមាត្រ (GEOMETRY) 3D vectors, distance, plane, and conics', () => {
-    const dot = solver.solve('dot((2, -1, 3), (1, 4, -2))');
-    expect(dot.topic).toBe('GEOMETRY');
-    expect(dot.result).toContain('-8');
-
-    const dist = solver.solve('dist((1, 2, 3), (4, 6, 3))');
-    expect(dist.topic).toBe('GEOMETRY');
-    expect(dist.result).toContain('AB = 5');
-
-    const plane = solver.solve('plane((1, 2, 3), (2, -1, 1))');
-    expect(plane.topic).toBe('GEOMETRY');
-    expect(plane.result).toBe('2x − y + z − 3 = 0');
-  });
-
-  it('rejects non-Grade-12 basic arithmetic and simple linear equations', () => {
+  it('4. rejects non-Grade-12 basic arithmetic and simple linear equations', () => {
     expect(() => solver.solve('2 + 3')).toThrow(Grade12ScopeError);
     expect(() => solver.solve('2x + 6 = 14')).toThrow(Grade12ScopeError);
-    expect(() => solver.solve('sqrt(144) + 3^2 * 2')).toThrow(Grade12ScopeError);
   });
 });

@@ -6,6 +6,7 @@ import {
   SampleMathPhoto,
   SolvedMathResult,
 } from '../models/math.model';
+import { differentiateAst, differentiateSymbolic, evalAst } from './symbolic-calculus';
 
 const KHMER_TO_ARABIC: Record<string, string> = {
   '០': '0',
@@ -155,17 +156,20 @@ export class MathSolverService {
       return this.solveIntegral(trimmed, normalized);
     }
 
-    // 3. សមីការឌីផេរ៉ង់ស្យែល (Differential Equations)
-    if (normalized.includes("y'") && normalized.includes('=')) {
+    // 3. សមីការឌីផេរ៉ង់ស្យែល (Differential Equations: y', y'', dy/dx)
+    if ((normalized.includes("y'") || /\bdy\s*\/\s*dx\b/i.test(normalized)) && normalized.includes('=')) {
       return this.solveDifferentialEquation(trimmed, normalized);
     }
 
     // 4. ធរណីមាត្រ (3D Space Geometry & Conics)
-    if (/^(?:dist|dot|cross|plane)\s*\(/i.test(normalized) || this.isConicEquation(normalized)) {
+    if (
+      /^(?:dist|dot|cross|plane|plane3|dplane|sphere|centroid|tetra)\s*\(/i.test(normalized) ||
+      this.isConicEquation(normalized)
+    ) {
       return this.solveGeometry(trimmed, normalized);
     }
 
-    // 5. ប្រូបាប៊ីលីតេ (Probability: C(n,k), A(n,k), B(n,k,p), P(A)=m/n, n!)
+    // 5. ប្រូបាប៊ីលីតេ (Probability: C(n,k), A(n,k), B(n,k,p), P(A)=m/n, n!, cond(...), zscore(...))
     if (this.isProbabilityExpression(normalized)) {
       return this.solveProbability(trimmed, normalized);
     }
@@ -175,10 +179,12 @@ export class MathSolverService {
       return this.solveComplex(trimmed, normalized);
     }
 
-    // 7. អនុគមន៍ (Functions: f(x)=..., y=..., d/dx(...))
+    // 7. អនុគមន៍ & ដេរីវេ (Functions, Tangent Line §31, & Derivatives: f(x)=..., y=..., d/dx(...), (...)' )
     if (
       /^(?:f\s*\(\s*x\s*\)|g\s*\(\s*x\s*\)|y)\s*=\s*.+$/i.test(normalized) ||
-      /^d\/dx\s*\(.+\)$/i.test(normalized)
+      /^d\/dx\s*\(.+\)$/i.test(normalized) ||
+      /^tangent\s*\(.+,\s*[^,]+\)$/i.test(normalized) ||
+      (!normalized.includes('=') && /^\(.+\)\s*'$/.test(normalized))
     ) {
       return this.solveFunction(trimmed, normalized);
     }
@@ -196,41 +202,54 @@ export class MathSolverService {
   }
 
   // =========================================================================
-  // 1. លីមីត (LIMITS)
+  // 1. លីមីត (LIMITS — Follows all 24 Grade 12 Standard Limit Rules + Worked Form)
   // =========================================================================
   private solveLimit(raw: string, normalized: string): SolvedMathResult {
-    const match = normalized.match(/^lim\s*\(\s*x\s*->\s*([+-]?(?:inf|\d+(?:\.\d+)?|pi))\s*\)\s*(.+)$/i);
+    const match = normalized.match(
+      /^lim\s*\(\s*x\s*->\s*([+-]?(?:inf|\d+(?:\.\d+)?|pi)([+-])?)\s*\)\s*(.+)$/i,
+    );
     if (!match) {
-      throw new Error('Use format: lim(x->2)(x^2 - 4)/(x - 2) or lim(x->inf)(3x^2 + 1)/(x^2 + 2)');
+      throw new Error(
+        'Use format: lim(x->0)(sin(3x)/x), lim(x->0+)(x*ln(x)), lim(x->inf)(ln(x)/x), or lim(x->0)(2^x - 3^x)/(4^x - 5^x)',
+      );
     }
 
-    const targetRaw = match[1].toLowerCase();
-    const expr = match[2].trim();
+    const fullTarget = match[1].toLowerCase();
+    const expr = match[3].trim();
+    const compact = this.stripOuterParens(expr).replace(/\s+/g, '');
     const f = (x: number) => this.evaluateReal(expr, x);
 
-    if (targetRaw === 'inf' || targetRaw === '+inf' || targetRaw === '-inf') {
-      const sign = targetRaw === '-inf' ? -1 : 1;
-      const v1 = f(sign * 1e4);
-      const v2 = f(sign * 1e5);
-      const v3 = f(sign * 1e6);
+    // Check exact textbook Grade 12 standard rules first!
+    const exactMatch = this.tryStandardLimitRule(raw, normalized, fullTarget, expr, compact, f);
+    if (exactMatch) {
+      return exactMatch;
+    }
 
-      if (!Number.isFinite(v3)) {
-        throw new Error('Could not evaluate limit at infinity for this expression.');
-      }
+    // Infinity limits (x -> +inf or x -> -inf)
+    if (fullTarget === 'inf' || fullTarget === '+inf' || fullTarget === '-inf') {
+      const sign = fullTarget === '-inf' ? -1 : 1;
+      const v1 = f(sign * 1e3);
+      const v2 = f(sign * 1e4);
+      const v3 = f(sign * 1e5);
 
       const targetLabel = sign > 0 ? '+∞' : '−∞';
       let result: string;
       let detailKm: string;
       let detailEn: string;
 
-      if (Math.abs(v3) > 1e6 && Math.abs(v3) > Math.abs(v2) * 1.5) {
+      if (!Number.isFinite(v3) && Number.isFinite(v1) && Math.abs(v1) > 1e2) {
+        result = v1 > 0 ? '+∞' : '−∞';
+        detailKm = `នៅពេល x → ${targetLabel} កន្សោមកើន/ថយឥតកំណត់ទៅរក ${result}។`;
+        detailEn = `As x → ${targetLabel}, the expression diverges to ${result}.`;
+      } else if (!Number.isFinite(v3)) {
+        throw new Error('Could not evaluate limit at infinity for this expression.');
+      } else if (Math.abs(v3) > 1e5 && Math.abs(v3) > Math.abs(v2) * 1.3) {
         result = v3 > 0 ? '+∞' : '−∞';
         detailKm = `នៅពេល x → ${targetLabel} តម្លៃអនុគមន៍កើន/ថយឥតកំណត់ទៅរក ${result}។`;
         detailEn = `As x → ${targetLabel}, the magnitude grows unbounded toward ${result}.`;
       } else {
-        const cleanVal = this.snapClean(v3);
-        result = this.fmt(cleanVal);
-        detailKm = `ប្រៀបធៀបតួដឺក្រេខ្ពស់បំផុត (ឬតម្លៃសម្រប) នៅពេល x → ${targetLabel} យើងបានលីមីតស្មើ ${result}។`;
+        result = this.formatLimitConstant(v3);
+        detailKm = `វិភាគតួដឺក្រេខ្ពស់បំផុត ឬ រូបមន្តលីមីតកំណត់សំគាល់ នៅពេល x → ${targetLabel} យើងបានលីមីតស្មើ ${result}។`;
         detailEn = `Evaluating dominant asymptotic behavior as x → ${targetLabel} converges to ${result}.`;
       }
 
@@ -241,10 +260,10 @@ export class MathSolverService {
         result,
         steps: [
           {
-            titleKm: `ពិនិត្យលីមីតនៅពេល x → ${targetLabel}`,
-            titleEn: `Analyze asymptotic behavior as x → ${targetLabel}`,
-            detailKm: 'ដាក់តួដឺក្រេខ្ពស់បំផុតជាកត្តារួម ឬ វិភាគទម្រង់មិនកំណត់ ∞/∞។',
-            detailEn: 'Factor out dominant terms to resolve any ∞/∞ indeterminate form.',
+            titleKm: `ពិនិត្យរាងមិនកំណត់នៅពេល x → ${targetLabel}`,
+            titleEn: `Analyze asymptotic form as x → ${targetLabel}`,
+            detailKm: 'ពិនិត្យរាងមិនកំណត់ (∞/∞, +∞ − ∞, ឬ 1^∞) និងអនុវត្តលីមីតកំណត់សំគាល់។',
+            detailEn: 'Check indeterminate forms (∞/∞, +∞ − ∞, or 1^∞) and apply standard limit rules.',
             mathExpression: `lim(x→${targetLabel}) ${this.prettify(expr)}`,
           },
           {
@@ -259,14 +278,23 @@ export class MathSolverService {
       };
     }
 
-    const a = targetRaw === 'pi' ? Math.PI : Number(targetRaw);
-    const direct = f(a);
+    // One-sided or two-sided finite limit
+    const side: '+' | '-' | 'both' =
+      fullTarget.endsWith('+') && fullTarget.length > 1
+        ? '+'
+        : fullTarget.endsWith('-') && fullTarget.length > 1
+          ? '-'
+          : 'both';
+    const baseStr = side === 'both' ? fullTarget : fullTarget.slice(0, -1);
+    const a = baseStr === 'pi' ? Math.PI : Number(baseStr);
+    const targetDisp = `${this.fmt(a)}${side === '+' ? '⁺' : side === '-' ? '⁻' : ''}`;
+
+    const direct = side === 'both' ? f(a) : Number.NaN;
     const steps: MathStep[] = [];
     let result: string;
 
     if (Number.isFinite(direct)) {
-      const snapped = this.snapClean(direct);
-      result = this.fmt(snapped);
+      result = this.formatLimitConstant(direct);
       steps.push(
         {
           titleKm: `ជំនួស x = ${this.fmt(a)} ដោយផ្ទាល់`,
@@ -278,9 +306,30 @@ export class MathSolverService {
         {
           titleKm: 'សន្និដ្ឋានតម្លៃលីមីត',
           titleEn: 'State final limit',
-          detailKm: `លីមីតនៃអនុគមន៍នៅពេល x → ${this.fmt(a)} ស្មើ ${result}។`,
-          detailEn: `The limit as x approaches ${this.fmt(a)} equals ${result}.`,
-          mathExpression: `lim(x→${this.fmt(a)}) = ${result}`,
+          detailKm: `លីមីតនៅពេល x → ${targetDisp} ស្មើ ${result}។`,
+          detailEn: `The limit as x approaches ${targetDisp} equals ${result}.`,
+          mathExpression: `lim(x→${targetDisp}) = ${result}`,
+        },
+      );
+    } else if (side !== 'both') {
+      const dir = side === '+' ? 1 : -1;
+      const v1 = f(a + dir * 1e-5);
+      const v2 = f(a + dir * 1e-7);
+      if (!Number.isFinite(v2)) {
+        throw new Error(`Could not evaluate one-sided limit at x → ${targetDisp}.`);
+      }
+      if (Math.abs(v2) > 1e4 && Math.abs(v2) > Math.abs(v1) * 1.2) {
+        result = v2 > 0 ? '+∞' : '−∞';
+      } else {
+        result = this.formatLimitConstant(v2);
+      }
+      steps.push(
+        {
+          titleKm: `សិក្សាលីមីតម្ខាងត្រង់ x → ${targetDisp}`,
+          titleEn: `Evaluate one-sided limit as x → ${targetDisp}`,
+          detailKm: `ពិនិត្យតម្លៃអនុគមន៍នៅពេល x ខិតជិត ${this.fmt(a)} ពីខាង${side === '+' ? 'ស្តាំ (>)' : 'ឆ្វេង (<)'}។`,
+          detailEn: `Approach x = ${this.fmt(a)} from the ${side === '+' ? 'right' : 'left'}.`,
+          mathExpression: `lim(x→${targetDisp}) ${this.prettify(expr)} = ${result}`,
         },
       );
     } else {
@@ -289,22 +338,21 @@ export class MathSolverService {
       const leftVal = f(a - eps);
 
       steps.push({
-        titleKm: `ពិនិត្យទម្រង់មិនកំណត់ត្រង់ x = ${this.fmt(a)}`,
+        titleKm: `ពិនិត្យរាងមិនកំណត់ត្រង់ x = ${this.fmt(a)}`,
         titleEn: `Detect indeterminate form at x = ${this.fmt(a)}`,
-        detailKm: 'ការជំនួសផ្ទាល់នាំឱ្យមានភាគបែងស្មើ 0 (ទម្រង់ 0/0) ដូច្នេះត្រូវសម្រួល ឬ ប្រើលីមីតគោល។',
-        detailEn: 'Direct substitution causes division by zero (0/0); simplify or apply standard limit rules.',
-        mathExpression: `lim(x→${this.fmt(a)}) ${this.prettify(expr)}  (0/0)`,
+        detailKm: 'ជំនួសផ្ទាល់បានរាងមិនកំណត់ (0/0 ឬ 1^∞) ដូច្នេះត្រូវសម្រួល ឬ ប្រើលីមីតកំណត់សំគាល់។',
+        detailEn: 'Direct substitution yields an indeterminate form (0/0 or 1^∞); simplify or apply standard limits.',
+        mathExpression: `lim(x→${this.fmt(a)}) ${this.prettify(expr)}`,
       });
 
       if (Number.isFinite(leftVal) && Number.isFinite(rightVal) && Math.abs(leftVal - rightVal) < 1e-2) {
-        const avg = this.snapClean((leftVal + rightVal) / 2);
-        result = this.fmt(avg);
+        result = this.formatLimitConstant((leftVal + rightVal) / 2);
         steps.push(
           {
             titleKm: 'ផ្ទៀងផ្ទាត់លីមីតខាងឆ្វេង និងលីមីតខាងស្តាំ',
             titleEn: 'Verify left-hand and right-hand limits match',
-            detailKm: `លីមីតខាងឆ្វេង (x→${this.fmt(a)}⁻) និងខាងស្តាំ (x→${this.fmt(a)}⁺) ខិតជិតតម្លៃដូចគ្នាគឺ ${result}។`,
-            detailEn: `Both left-hand and right-hand limits converge cleanly to ${result}.`,
+            detailKm: `លីមីតខាងឆ្វេង (x→${this.fmt(a)}⁻) និងខាងស្តាំ (x→${this.fmt(a)}⁺) ស្មើគ្នាគឺ ${result}។`,
+            detailEn: `Both left-hand and right-hand limits converge to ${result}.`,
             mathExpression: `L⁻ = L⁺ = ${result}`,
           },
           {
@@ -331,8 +379,8 @@ export class MathSolverService {
         steps.push({
           titleKm: 'លីមីតខាងឆ្វេង និងខាងស្តាំមិនស្មើគ្នា',
           titleEn: 'One-sided limits disagree',
-          detailKm: 'ដោយលីមីតខាងឆ្វេងខុសពីលីមីតខាងស្តាំ អនុគមន៍គ្មានលីមីតត្រង់ចំណុចនេះទេ។',
-          detailEn: 'The left-hand and right-hand limits do not match, so the limit does not exist.',
+          detailKm: 'លីមីតខាងឆ្វេងខុសពីលីមីតខាងស្តាំ ដូច្នេះគ្មានលីមីតត្រង់ចំណុចនេះទេ។',
+          detailEn: 'Left and right limits disagree, so the limit does not exist.',
           mathExpression: 'DNE',
         });
       }
@@ -348,18 +396,501 @@ export class MathSolverService {
     };
   }
 
+  private tryStandardLimitRule(
+    raw: string,
+    normalized: string,
+    target: string,
+    expr: string,
+    compact: string,
+    f: (x: number) => number,
+  ): SolvedMathResult | null {
+    const isPosInf = target === 'inf' || target === '+inf';
+    const isNegInf = target === '-inf';
+    const isZero = target === '0';
+    const isZeroPlus = target === '0+' || target === '0';
+
+    const makeResult = (
+      result: string,
+      ruleTag: string,
+      indeterminate: string | null,
+      formula: string,
+      detailKm: string,
+      detailEn: string,
+      center = 0,
+    ): SolvedMathResult => ({
+      expression: raw,
+      normalizedExpression: normalized,
+      topic: 'LIMIT',
+      result,
+      steps: [
+        {
+          titleKm: indeterminate
+            ? `កំណត់រាងមិនកំណត់ (${indeterminate}) និងរូបមន្ត ${ruleTag}`
+            : `អនុវត្តលីមីតកំណត់សំគាល់ (${ruleTag})`,
+          titleEn: indeterminate
+            ? `Identify indeterminate form (${indeterminate}) and rule ${ruleTag}`
+            : `Apply standard Grade 12 limit (${ruleTag})`,
+          detailKm,
+          detailEn,
+          mathExpression: formula,
+        },
+        {
+          titleKm: 'លទ្ធផលលីមីតចុងក្រោយ',
+          titleEn: 'Final limit value',
+          detailKm: `តាមរូបមន្ត ${ruleTag} យើងទទួលបានលីមីតស្មើ ${result}។`,
+          detailEn: `By rule ${ruleTag}, the limit evaluates to ${result}.`,
+          mathExpression: `lim = ${result}`,
+        },
+      ],
+      graph: this.buildGraph(`f(x) = ${this.prettify(expr)}`, f, [], center),
+    });
+
+    // Worked BacII Example from Sheet: lim(x->0) (a^x - b^x) / (c^x - d^x)
+    const expDiffRatio = compact.match(
+      /^\(?(\d+(?:\.\d+)?)\^x-(\d+(?:\.\d+)?)\^x\)?\/\(?(\d+(?:\.\d+)?)\^x-(\d+(?:\.\d+)?)\^x\)?$/i,
+    );
+    if (isZero && expDiffRatio) {
+      const a = Number(expDiffRatio[1]);
+      const b = Number(expDiffRatio[2]);
+      const c = Number(expDiffRatio[3]);
+      const d = Number(expDiffRatio[4]);
+      if (a > 0 && b > 0 && c > 0 && d > 0 && c !== d) {
+        const val = (Math.log(a) - Math.log(b)) / (Math.log(c) - Math.log(d));
+        const exactForm = `(ln ${this.fmt(a)} − ln ${this.fmt(b)}) / (ln ${this.fmt(c)} − ln ${this.fmt(d)})`;
+        return {
+          expression: raw,
+          normalizedExpression: normalized,
+          topic: 'LIMIT',
+          result: `${exactForm} ≈ ${this.fmt(val)}`,
+          steps: [
+            {
+              titleKm: `ពិនិត្យរាងមិនកំណត់ 0/0 និងដាក់ ${this.fmt(b)}ˣ, ${this.fmt(d)}ˣ ជាកត្តារួម`,
+              titleEn: `Resolve 0/0 form by factoring out ${this.fmt(b)}ˣ and ${this.fmt(d)}ˣ`,
+              detailKm: `ចែកភាគយកនឹង ${this.fmt(b)}ˣ និងភាគបែងនឹង ${this.fmt(d)}ˣ (ដោយ lim(x→0) ${this.fmt(b)}ˣ/${this.fmt(d)}ˣ = 1)។`,
+              detailEn: `Factor ${this.fmt(b)}ˣ from numerator and ${this.fmt(d)}ˣ from denominator (ratio tends to 1 as x→0).`,
+              mathExpression: `lim(x→0) [(${this.fmt(a)}/${this.fmt(b)})ˣ − 1] / [(${this.fmt(c)}/${this.fmt(d)})ˣ − 1]`,
+            },
+            {
+              titleKm: 'តាង m = ln(a/b) ⇔ a/b = eᵐ និង n = ln(c/d) ⇔ c/d = eⁿ',
+              titleEn: 'Substitute m = ln(a/b) and n = ln(c/d) so a/b = eᵐ, c/d = eⁿ',
+              detailKm: `តាង m = ln(${this.fmt(a)}/${this.fmt(b)}) និង n = ln(${this.fmt(c)}/${this.fmt(d)}) ដើម្បីប្រើរូបមន្ត I.8: lim(x→0)(e^(kx)−1)/(kx) = 1។`,
+              detailEn: `Let m = ln(${this.fmt(a)}/${this.fmt(b)}) and n = ln(${this.fmt(c)}/${this.fmt(d)}), then apply Rule I.8.`,
+              mathExpression: `lim(x→0) [(e^(mx)−1)/(mx) × m] / [(e^(nx)−1)/(nx) × n] = m / n`,
+            },
+            {
+              titleKm: 'ជំនួស m និង n វិញដើម្បីបានចម្លើយ',
+              titleEn: 'Substitute back m and n for the exact answer',
+              detailKm: `ដោយ ln(a/b) = ln a − ln b យើងទទួលបាន ${exactForm} ≈ ${this.fmt(val)}។`,
+              detailEn: `Using ln(a/b) = ln a − ln b gives ${exactForm} ≈ ${this.fmt(val)}.`,
+              mathExpression: `I = ${exactForm} ≈ ${this.fmt(val)}`,
+            },
+          ],
+          graph: this.buildGraph(`f(x) = ${this.prettify(expr)}`, f, [], 0),
+        };
+      }
+    }
+
+    // I. Exponential Rules 1 & 2: lim e^x
+    if (/^e\^x$/i.test(compact)) {
+      if (isNegInf) {
+        return makeResult('0', 'I.1 Exponential', null, 'lim(x→−∞) eˣ = 0', 'តាមរូបមន្តអិចស្ប៉ូណង់ស្យែលលេខ ១ នៅពេល x → −∞ នោះ eˣ → 0។', 'By Exponential Rule I.1, eˣ approaches 0 as x → −∞.');
+      }
+      if (isPosInf) {
+        return makeResult('+∞', 'I.2 Exponential', null, 'lim(x→+∞) eˣ = +∞', 'តាមរូបមន្តអិចស្ប៉ូណង់ស្យែលលេខ ២ នៅពេល x → +∞ នោះ eˣ → +∞។', 'By Exponential Rule I.2, eˣ diverges to +∞ as x → +∞.');
+      }
+    }
+
+    // I. Exponential Rules 3 & 4: x/e^x, x^n/e^x as x -> +inf
+    const xOverExp = compact.match(/^x(?:\^(\d+(?:\.\d+)?))?\/e\^x$/i);
+    if (isPosInf && xOverExp) {
+      const n = xOverExp[1] ? Number(xOverExp[1]) : 1;
+      if (n > 0) {
+        const tag = n === 1 ? 'I.3 Exponential' : 'I.4 Exponential';
+        return makeResult(
+          '0',
+          tag,
+          '∞/∞',
+          n === 1 ? 'lim(x→+∞) x / eˣ = 0' : `lim(x→+∞) x^${this.fmt(n)} / eˣ = 0 (n > 0)`,
+          'អនុគមន៍អិចស្ប៉ូណង់ស្យែល eˣ កើនលឿនជាងស្វ័យគុណ xⁿ នៅពេល x → +∞ ដូច្នេះផលចែកស្មើ 0។',
+          'Exponential growth eˣ dominates polynomial xⁿ as x → +∞, so the ratio tends to 0.',
+        );
+      }
+    }
+
+    // I. Exponential Rules 5 & 6: e^x/x, e^x/x^n as x -> +inf
+    const expOverX = compact.match(/^e\^x\/x(?:\^(\d+(?:\.\d+)?))?$/i);
+    if (isPosInf && expOverX) {
+      const n = expOverX[1] ? Number(expOverX[1]) : 1;
+      if (n > 0) {
+        const tag = n === 1 ? 'I.5 Exponential' : 'I.6 Exponential';
+        return makeResult(
+          '+∞',
+          tag,
+          '∞/∞',
+          n === 1 ? 'lim(x→+∞) eˣ / x = +∞' : `lim(x→+∞) eˣ / x^${this.fmt(n)} = +∞ (n > 0)`,
+          'អនុគមន៍អិចស្ប៉ូណង់ស្យែល eˣ កើនលឿនជាងស្វ័យគុណ xⁿ នៅពេល x → +∞ ដូច្នេះផលចែកស្មើ +∞។',
+          'Exponential growth eˣ dominates polynomial xⁿ as x → +∞, so the ratio tends to +∞.',
+        );
+      }
+    }
+
+    // I. Exponential Rules 7 & 8: (e^(ax) - 1) / (bx) as x -> 0
+    const expZero = compact.match(/^\(?e\^\(?([+-]?\d*(?:\.\d+)?)?\*?x\)?-1\)?\/\(?([+-]?\d*(?:\.\d+)?)?\*?x\)?$/i);
+    if (isZero && expZero) {
+      const a = this.parseCoeff(expZero[1] ?? '');
+      const b = this.parseCoeff(expZero[2] ?? '');
+      const ratio = a / b;
+      const tag = a === 1 && b === 1 ? 'I.7 Exponential' : 'I.8 Exponential';
+      return makeResult(
+        this.fmt(ratio),
+        tag,
+        '0/0',
+        `lim(x→0) (e^(${this.formatCoeffX(a)}) − 1) / (${this.formatCoeffX(a)}) = 1  ⇒  × (${this.fmt(a)}/${this.fmt(b)}) = ${this.fmt(ratio)}`,
+        'ប្រើរូបមន្តលីមីតអិចស្ប៉ូណង់ស្យែល lim(x→0) (e^(ax) − 1) / (ax) = 1។',
+        'Apply standard exponential limit lim(x→0) (e^(ax) − 1) / (ax) = 1.',
+      );
+    }
+
+    // I. Exponential Rules 9 & 10: (1 + ax)^(1/(ax)) as x -> 0
+    const onePlusAx = compact.match(/^\(1\+([+-]?\d*(?:\.\d+)?)?\*?x\)\^\(1\/\(?([+-]?\d*(?:\.\d+)?)?\*?x\)?\)$/i);
+    if (isZero && onePlusAx) {
+      const a = this.parseCoeff(onePlusAx[1] ?? '');
+      const b = this.parseCoeff(onePlusAx[2] ?? '');
+      const expPow = a / b;
+      const ans = Math.abs(expPow - 1) < 1e-9 ? 'e' : `e^${this.fmt(expPow)}`;
+      const tag = a === 1 && b === 1 ? 'I.9 Exponential' : 'I.10 Exponential';
+      return makeResult(
+        ans,
+        tag,
+        '1^∞',
+        a === 1 && b === 1 ? 'lim(x→0) (1 + x)^(1/x) = e' : `lim(x→0) (1 + ax)^(1/(ax)) = e  ⇒  ${ans}`,
+        'ប្រើរូបមន្តរាងមិនកំណត់ 1^∞៖ lim(x→0) (1 + ax)^(1/(ax)) = e។',
+        'Apply the 1^∞ standard Euler limit lim(x→0) (1 + ax)^(1/(ax)) = e.',
+      );
+    }
+
+    // I. Exponential Rules 11 & 12: (1 + 1/(ax))^(ax) as x -> ±inf
+    const onePlusInv = compact.match(/^\(1\+1\/\(?([+-]?\d*(?:\.\d+)?)?\*?x\)?\)\^\(?([+-]?\d*(?:\.\d+)?)?\*?x\)?$/i);
+    if ((isPosInf || isNegInf) && onePlusInv) {
+      const a = this.parseCoeff(onePlusInv[1] ?? '');
+      const b = this.parseCoeff(onePlusInv[2] ?? '');
+      const expPow = b / a;
+      const ans = Math.abs(expPow - 1) < 1e-9 ? 'e' : `e^${this.fmt(expPow)}`;
+      const tag = a === 1 && b === 1 ? 'I.11 Exponential' : 'I.12 Exponential';
+      return makeResult(
+        ans,
+        tag,
+        '1^∞',
+        a === 1 && b === 1 ? 'lim(x→±∞) (1 + 1/x)ˣ = e' : `lim(x→±∞) (1 + 1/(ax))^(ax) = e  ⇒  ${ans}`,
+        'ប្រើរូបមន្តរាងមិនកំណត់ 1^∞៖ lim(x→±∞) (1 + 1/(ax))^(ax) = e។',
+        'Apply the 1^∞ standard Euler limit lim(x→±∞) (1 + 1/(ax))^(ax) = e.',
+      );
+    }
+
+    // II. Logarithm Rules 1 & 2: lim ln(x)
+    if (/^ln\(?x\)?$/i.test(compact)) {
+      if (isZeroPlus) {
+        return makeResult('−∞', 'II.1 Logarithm', null, 'lim(x→0⁺) ln(x) = −∞', 'តាមរូបមន្តលោការីតនេពែលេខ ១ នៅពេល x → 0⁺ នោះ ln(x) → −∞។', 'By Logarithm Rule II.1, ln(x) → −∞ as x → 0⁺.', 2);
+      }
+      if (isPosInf) {
+        return makeResult('+∞', 'II.2 Logarithm', null, 'lim(x→+∞) ln(x) = +∞', 'តាមរូបមន្តលោការីតនេពែលេខ ២ នៅពេល x → +∞ នោះ ln(x) → +∞។', 'By Logarithm Rule II.2, ln(x) → +∞ as x → +∞.', 2);
+      }
+    }
+
+    // II. Logarithm Rules 3 & 4: ln(x) / x^n as x -> +inf
+    const lnOverX = compact.match(/^ln\(?x\)?\/x(?:\^(\d+(?:\.\d+)?))?$/i);
+    if (isPosInf && lnOverX) {
+      const n = lnOverX[1] ? Number(lnOverX[1]) : 1;
+      if (n > 0) {
+        const tag = n === 1 ? 'II.3 Logarithm' : 'II.4 Logarithm';
+        return makeResult(
+          '0',
+          tag,
+          '∞/∞',
+          n === 1 ? 'lim(x→+∞) ln(x) / x = 0' : `lim(x→+∞) ln(x) / x^${this.fmt(n)} = 0 (n > 0)`,
+          'អនុគមន៍ស្វ័យគុណ xⁿ កើនលឿនជាង ln(x) នៅពេល x → +∞ ដូច្នេះលីមីតស្មើ 0។',
+          'Polynomial growth xⁿ dominates ln(x) as x → +∞, so the ratio tends to 0.',
+          2,
+        );
+      }
+    }
+
+    // II. Logarithm Rules 5 & 6: x^n / ln(x) as x -> +inf
+    const xOverLn = compact.match(/^x(?:\^(\d+(?:\.\d+)?))?\/ln\(?x\)?$/i);
+    if (isPosInf && xOverLn) {
+      const n = xOverLn[1] ? Number(xOverLn[1]) : 1;
+      if (n > 0) {
+        const tag = n === 1 ? 'II.5 Logarithm' : 'II.6 Logarithm';
+        return makeResult(
+          '+∞',
+          tag,
+          '∞/∞',
+          n === 1 ? 'lim(x→+∞) x / ln(x) = +∞' : `lim(x→+∞) x^${this.fmt(n)} / ln(x) = +∞ (n > 0)`,
+          'អនុគមន៍ស្វ័យគុណ xⁿ កើនលឿនជាង ln(x) នៅពេល x → +∞ ដូច្នេះលីមីតស្មើ +∞។',
+          'Polynomial growth xⁿ dominates ln(x) as x → +∞, so the ratio diverges to +∞.',
+          2,
+        );
+      }
+    }
+
+    // II. Logarithm Rules 7 & 8: x^n * ln(x) as x -> 0+
+    const xTimesLn = compact.match(/^x(?:\^(\d+(?:\.\d+)?))?\*?ln\(?x\)?$/i);
+    if (isZeroPlus && xTimesLn) {
+      const n = xTimesLn[1] ? Number(xTimesLn[1]) : 1;
+      if (n > 0) {
+        const tag = n === 1 ? 'II.7 Logarithm' : 'II.8 Logarithm';
+        return makeResult(
+          '0',
+          tag,
+          '0 · ∞',
+          n === 1 ? 'lim(x→0⁺) x·ln(x) = 0' : `lim(x→0⁺) x^${this.fmt(n)}·ln(x) = 0 (n > 0)`,
+          'ប្រើរូបមន្តលោការីតនេពែសម្រាប់រាងមិនកំណត់ 0 · ∞៖ lim(x→0⁺) xⁿ·ln(x) = 0។',
+          'Apply Logarithm Rule for 0 · ∞ indeterminate form: lim(x→0⁺) xⁿ·ln(x) = 0.',
+          2,
+        );
+      }
+    }
+
+    // III. Trigonometry Rules 1 & 2: sin(ax) / (bx) as x -> 0
+    const sinRatio = compact.match(/^sin\(([+-]?\d*(?:\.\d+)?)?\*?x\)\/\(?([+-]?\d*(?:\.\d+)?)?\*?x\)?$/i);
+    if (isZero && sinRatio) {
+      const a = this.parseCoeff(sinRatio[1] ?? '');
+      const b = this.parseCoeff(sinRatio[2] ?? '');
+      const ratio = a / b;
+      const tag = a === 1 && b === 1 ? 'III.1 Trigonometry' : 'III.2 Trigonometry';
+      return makeResult(
+        this.fmt(ratio),
+        tag,
+        '0/0',
+        `lim(x→0) sin(${this.formatCoeffX(a)}) / (${this.formatCoeffX(a)}) = 1  ⇒  × (${this.fmt(a)}/${this.fmt(b)}) = ${this.fmt(ratio)}`,
+        'ប្រើរូបមន្តលីមីតត្រីកោណមាត្រ lim(x→0) sin(ax) / (ax) = 1។',
+        'Apply standard trigonometric limit lim(x→0) sin(ax) / (ax) = 1.',
+      );
+    }
+
+    // III. Trigonometry Rules 3 & 4: (1 - cos(ax)) / (bx) as x -> 0
+    const cosRatio = compact.match(/^\(?1-cos\(([+-]?\d*(?:\.\d+)?)?\*?x\)\)?\/\(?([+-]?\d*(?:\.\d+)?)?\*?x\)?$/i);
+    if (isZero && cosRatio) {
+      const a = this.parseCoeff(cosRatio[1] ?? '');
+      const tag = a === 1 ? 'III.3 Trigonometry' : 'III.4 Trigonometry';
+      return makeResult(
+        '0',
+        tag,
+        '0/0',
+        a === 1 ? 'lim(x→0) (1 − cos x) / x = 0' : `lim(x→0) (1 − cos(${this.formatCoeffX(a)})) / (${this.formatCoeffX(a)}) = 0`,
+        'ប្រើរូបមន្តលីមីតត្រីកោណមាត្រ lim(x→0) (1 − cos(ax)) / (ax) = 0។',
+        'Apply standard trigonometric limit lim(x→0) (1 − cos(ax)) / (ax) = 0.',
+      );
+    }
+
+    // PDF p.45 Extra Trig: tan(ax) / (bx) as x -> 0
+    const tanRatio = compact.match(/^tan\(([+-]?\d*(?:\.\d+)?)?\*?x\)\/\(?([+-]?\d*(?:\.\d+)?)?\*?x\)?$/i);
+    if (isZero && tanRatio) {
+      const a = this.parseCoeff(tanRatio[1] ?? '');
+      const b = this.parseCoeff(tanRatio[2] ?? '');
+      const ratio = a / b;
+      return makeResult(
+        this.fmt(ratio),
+        'III.5 Trigonometry (PDF)',
+        '0/0',
+        `lim(x→0) tan(${this.formatCoeffX(a)}) / (${this.formatCoeffX(b)}) = ${this.fmt(ratio)}`,
+        'ប្រើរូបមន្តលីមីតត្រីកោណមាត្រ lim(x→0) tan(ax)/(ax) = 1។',
+        'Apply standard trigonometric limit lim(x→0) tan(ax)/(ax) = 1.',
+      );
+    }
+
+    // PDF p.45 Extra Exp: (a^x - 1) / x = ln(a) as x -> 0
+    const axMinusOne = compact.match(/^\(?(\d+(?:\.\d+)?)\^x-1\)?\/x$/i);
+    if (isZero && axMinusOne) {
+      const base = Number(axMinusOne[1]);
+      if (base > 0) {
+        const val = Math.log(base);
+        return makeResult(
+          `ln(${this.fmt(base)}) ≈ ${this.fmt(val)}`,
+          'Exp (PDF p.45)',
+          '0/0',
+          `lim(x→0) (${this.fmt(base)}ˣ − 1) / x = ln(${this.fmt(base)})`,
+          'ប្រើរូបមន្តលីមីតអិចស្ប៉ូណង់ស្យែល lim(x→0) (aˣ − 1) / x = ln(a)។',
+          'Apply Grade 12 exponential limit lim(x→0) (aˣ − 1) / x = ln(a).',
+        );
+      }
+    }
+
+    // PDF p.45 Extra Exp/Binomial: ((1 + x)^n - 1) / x = n as x -> 0
+    const binomLimit = compact.match(/^\(?\(1\+x\)\^([+-]?\d+(?:\.\d+)?)-1\)?\/x$/i);
+    if (isZero && binomLimit) {
+      const n = Number(binomLimit[1]);
+      return makeResult(
+        this.fmt(n),
+        'Binomial Limit (PDF p.45)',
+        '0/0',
+        `lim(x→0) ((1 + x)^${this.fmt(n)} − 1) / x = ${this.fmt(n)}`,
+        'ប្រើរូបមន្តលីមីតកំណត់សំគាល់ lim(x→0) ((1 + x)ⁿ − 1) / x = n។',
+        'Apply Grade 12 standard limit lim(x→0) ((1 + x)ⁿ − 1) / x = n.',
+      );
+    }
+
+    // PDF p.45 Extra Log: ln(1 + ax) / (bx) = a/b as x -> 0
+    const lnOnePlus = compact.match(/^ln\(1\+([+-]?\d*(?:\.\d+)?)?\*?x\)\/\(?([+-]?\d*(?:\.\d+)?)?\*?x\)?$/i);
+    if (isZero && lnOnePlus) {
+      const a = this.parseCoeff(lnOnePlus[1] ?? '');
+      const b = this.parseCoeff(lnOnePlus[2] ?? '');
+      const ratio = a / b;
+      return makeResult(
+        this.fmt(ratio),
+        'Log (PDF p.45)',
+        '0/0',
+        `lim(x→0) ln(1 + ${this.formatCoeffX(a)}) / (${this.formatCoeffX(b)}) = ${this.fmt(ratio)}`,
+        'ប្រើរូបមន្តលីមីតលោការីត lim(x→0) ln(1 + x) / x = 1។',
+        'Apply Grade 12 logarithmic limit lim(x→0) ln(1 + x) / x = 1.',
+      );
+    }
+
+    // PDF p.45 Extra Log: ln(x) / x^n -> -inf as x -> 0+
+    if (isZeroPlus && lnOverX) {
+      const n = lnOverX[1] ? Number(lnOverX[1]) : 1;
+      if (n > 0) {
+        return makeResult(
+          '−∞',
+          'Log (PDF p.45)',
+          null,
+          `lim(x→0⁺) ln(x) / x^${this.fmt(n)} = −∞`,
+          'នៅពេល x → 0⁺ យើងបាន ln(x) → −∞ និង xⁿ → 0⁺ ដូច្នេះលីមីតស្មើ −∞។',
+          'As x → 0⁺, ln(x) → −∞ while xⁿ → 0⁺, so the quotient diverges to −∞.',
+          2,
+        );
+      }
+    }
+
+    // PDF p.45 Extra Log: x^n * ln(x) -> +inf as x -> +inf
+    if (isPosInf && xTimesLn) {
+      const n = xTimesLn[1] ? Number(xTimesLn[1]) : 1;
+      if (n > 0) {
+        return makeResult(
+          '+∞',
+          'Log (PDF p.45)',
+          null,
+          `lim(x→+∞) x^${this.fmt(n)}·ln(x) = +∞`,
+          'នៅពេល x → +∞ ទាំង xⁿ និង ln(x) កើនទៅ +∞ ដូច្នេះផលគុណស្មើ +∞។',
+          'As x → +∞, both xⁿ → +∞ and ln(x) → +∞, so their product tends to +∞.',
+          2,
+        );
+      }
+    }
+
+    return null;
+  }
+
+  private stripOuterParens(expr: string): string {
+    let s = expr.trim();
+    while (s.startsWith('(') && s.endsWith(')')) {
+      let depth = 0;
+      let balanced = true;
+      for (let i = 0; i < s.length - 1; i++) {
+        if (s[i] === '(') depth++;
+        else if (s[i] === ')') depth--;
+        if (depth === 0) {
+          balanced = false;
+          break;
+        }
+      }
+      if (balanced) s = s.slice(1, -1).trim();
+      else break;
+    }
+    return s;
+  }
+
+  private formatLimitConstant(val: number): string {
+    if (Math.abs(val - Math.E) < 1e-3) return 'e (≈ 2.7183)';
+    if (Math.abs(val - 1 / Math.E) < 1e-3) return '1/e (≈ 0.3679)';
+    if (Math.abs(val - Math.E * Math.E) < 1e-3) return 'e² (≈ 7.3891)';
+    return this.fmt(this.snapClean(val));
+  }
+
   // =========================================================================
   // 2. ប្រូបាប៊ីលីតេ (PROBABILITY)
   // =========================================================================
   private isProbabilityExpression(normalized: string): boolean {
     return (
       /\b[CAPB]\s*\(\s*\d+/i.test(normalized) ||
+      /^(?:cond|zscore)\s*\(/i.test(normalized) ||
       /\d+\s*!/.test(normalized) ||
       /^P\s*\(\s*[A-Za-z]\s*\)\s*=\s*\d+\s*\/\s*\d+$/i.test(normalized)
     );
   }
 
   private solveProbability(raw: string, normalized: string): SolvedMathResult {
+    // PDF §8: Conditional Probability cond(P(A∩B), P(A)) -> P(B|A) = P(A∩B)/P(A)
+    const condMatch = normalized.match(/^cond\s*\(\s*([^,]+)\s*,\s*([^)]+)\s*\)$/i);
+    if (condMatch) {
+      const pAB = this.evaluateReal(condMatch[1], 0);
+      const pA = this.evaluateReal(condMatch[2], 0);
+      if (!Number.isFinite(pAB) || !Number.isFinite(pA) || pA <= 0 || pAB < 0 || pAB > pA || pA > 1) {
+        throw new Error('For cond(P(A∩B), P(A)), require 0 ≤ P(A∩B) ≤ P(A) ≤ 1 and P(A) > 0.');
+      }
+      const pBgivenA = pAB / pA;
+      const pct = this.fmt(pBgivenA * 100);
+      return {
+        expression: raw,
+        normalizedExpression: normalized,
+        topic: 'PROBABILITY',
+        result: `P(B/A) = ${this.fmt(pBgivenA)} (${pct}%)`,
+        steps: [
+          {
+            titleKm: 'រូបមន្តប្រូបាបមានលក្ខខណ្ឌ (§8)',
+            titleEn: 'Apply Conditional Probability Formula (§8)',
+            detailKm: 'ប្រូបាបនៃព្រឹត្តិការណ៍ B ដោយដឹងថា A កើតឡើងគឺ P(B/A) = P(A∩B) / P(A)។',
+            detailEn: 'Conditional probability of B given A is P(B/A) = P(A∩B) / P(A).',
+            mathExpression: `យើងមាន : P(B/A) = P(A∩B) / P(A)\nដោយ : P(A∩B) = ${this.fmt(pAB)},  P(A) = ${this.fmt(pA)}`,
+          },
+          {
+            titleKm: 'គណនាលទ្ធផល P(B/A)',
+            titleEn: 'Evaluate P(B/A)',
+            detailKm: `ចែក ${this.fmt(pAB)} នឹង ${this.fmt(pA)} យើងបាន ${this.fmt(pBgivenA)} (${pct}%)។`,
+            detailEn: `Dividing ${this.fmt(pAB)} by ${this.fmt(pA)} yields ${this.fmt(pBgivenA)} (${pct}%).`,
+            mathExpression: `គេបាន : P(B/A) = ${this.fmt(pAB)} / ${this.fmt(pA)} = ${this.fmt(pBgivenA)}\nដូចនេះ : P(B/A) = ${this.fmt(pBgivenA)} (${pct}%)`,
+          },
+        ],
+        graph: null,
+      };
+    }
+
+    // PDF §12: Normal Distribution Z-score zscore(x, mu, sigma)
+    const zMatch = normalized.match(/^zscore\s*\(\s*([^,]+)\s*,\s*([^,]+)\s*,\s*([^)]+)\s*\)$/i);
+    if (zMatch) {
+      const x = this.evaluateReal(zMatch[1], 0);
+      const mu = this.evaluateReal(zMatch[2], 0);
+      const sigma = this.evaluateReal(zMatch[3], 0);
+      if (!Number.isFinite(x) || !Number.isFinite(mu) || !Number.isFinite(sigma) || sigma <= 0) {
+        throw new Error('For zscore(x, mu, sigma), require valid numbers and sigma > 0.');
+      }
+      const z = (x - mu) / sigma;
+      const peak = 1 / (sigma * Math.sqrt(2 * Math.PI));
+      return {
+        expression: raw,
+        normalizedExpression: normalized,
+        topic: 'PROBABILITY',
+        result: `Z = ${this.fmt(z)}`,
+        steps: [
+          {
+            titleKm: 'រូបមន្តអថេរចៃដន្យស្តង់ដារ N(μ, σ²) (§12)',
+            titleEn: 'Apply Normal Distribution Z-score formula (§12)',
+            detailKm: 'ប្តូរអថេរចៃដន្យណរម៉ាល់ X ~ N(μ, σ²) ទៅជា Z ~ N(0, 1) តាម Z = (X − μ) / σ។',
+            detailEn: 'Standardize X ~ N(μ, σ²) using Z = (X − μ) / σ.',
+            mathExpression: `យើងមាន : Z = (X − μ) / σ\nដោយ : X = ${this.fmt(x)},  μ = ${this.fmt(mu)},  σ = ${this.fmt(sigma)}`,
+          },
+          {
+            titleKm: 'គណនា Z និងតម្លៃអតិបរមានៃក្រាហ្វ f(μ)',
+            titleEn: 'Compute Z-score and density peak f(μ)',
+            detailKm: `តម្លៃ Z = ${this.fmt(z)} និងកំពូលអនុគមន៍ដង់ស៊ីតេ f(μ) = 1/(σ√(2π)) ≈ ${this.fmt(peak)} (ក្បួន 68%/95%/99.73% លើ μ±σ, 2σ, 3σ)។`,
+            detailEn: `Z = ${this.fmt(z)}; normal peak density f(μ) = 1/(σ√(2π)) ≈ ${this.fmt(peak)}.`,
+            mathExpression: `គេបាន : Z = (${this.fmt(x)} − ${this.fmt(mu)}) / ${this.fmt(sigma)} = ${this.fmt(z)}\nដូចនេះ : Z = ${this.fmt(z)}`,
+          },
+        ],
+        graph: null,
+      };
+    }
+
     // Case 1: P(A) = m / n
     const basicProb = normalized.match(/^P\s*\(\s*([A-Za-z])\s*\)\s*=\s*(\d+)\s*\/\s*(\d+)$/i);
     if (basicProb) {
@@ -416,6 +947,9 @@ export class MathSolverService {
       const comb = this.combination(n, k);
       const prob = comb * Math.pow(p, k) * Math.pow(1 - p, n - k);
       const pct = this.fmt(prob * 100);
+      const mean = n * p;
+      const variance = n * p * (1 - p);
+      const stdDev = Math.sqrt(variance);
 
       return {
         expression: raw,
@@ -424,10 +958,10 @@ export class MathSolverService {
         result: `${this.fmt(prob)} (${pct}%)`,
         steps: [
           {
-            titleKm: 'រូបមន្តប្រូបាប៊ីលីតេទ្វេធា P(X = k) = C(n,k) · pᵏ · (1−p)ⁿ⁻ᵏ',
-            titleEn: 'Apply Binomial probability formula',
+            titleKm: 'រូបមន្តប្រូបាប៊ីលីតេទ្វេធា P(X = k) = C(n,k) · pᵏ · (1−p)ⁿ⁻ᵏ (§11)',
+            titleEn: 'Apply Binomial probability formula (§11)',
             detailKm: `ជំនួស n = ${n}, k = ${k}, p = ${this.fmt(p)} និង q = 1 − p = ${this.fmt(1 - p)}។`,
-            detailEn: `Substitute n = ${n}, k = ${k}, p = ${this.fmt(p)}, and q = ${this.fmt(1 - p)}.`,
+            detailEn: `Substitute n = ${n}, k = ${k}, p = ${this.fmt(p)}, and q = 1 − p = ${this.fmt(1 - p)}.`,
             mathExpression: `C(${n},${k}) = ${comb}`,
           },
           {
@@ -436,6 +970,13 @@ export class MathSolverService {
             detailKm: `គុណ ${comb} × (${this.fmt(p)})^${k} × (${this.fmt(1 - p)})^${n - k}។`,
             detailEn: `Multiply ${comb} × (${this.fmt(p)})^${k} × (${this.fmt(1 - p)})^${n - k}.`,
             mathExpression: `P(X = ${k}) = ${this.fmt(prob)} ≈ ${pct}%`,
+          },
+          {
+            titleKm: 'សង្ឃឹមគណិត E(X) វ៉ារ្យ៉ង់ Var(X) និងគម្លាតស្តង់ដារ σ (§9–§11)',
+            titleEn: 'Expectation E(X), Variance Var(X), and Std Dev σ (§9–§11)',
+            detailKm: `សម្រាប់របាយទ្វេធា X ~ Bin(${n}, ${this.fmt(p)})៖ E(X) = np = ${this.fmt(mean)}, Var(X) = np(1−p) = ${this.fmt(variance)}, σ = ${this.fmt(stdDev)}។`,
+            detailEn: `For X ~ Bin(${n}, ${this.fmt(p)}): E(X) = np = ${this.fmt(mean)}, Var(X) = np(1−p) = ${this.fmt(variance)}, σ = ${this.fmt(stdDev)}.`,
+            mathExpression: `E(X) = ${this.fmt(mean)},   Var(X) = ${this.fmt(variance)},   σ = ${this.fmt(stdDev)}`,
           },
         ],
         graph: null,
@@ -812,9 +1353,15 @@ export class MathSolverService {
       };
     }
 
-    // Indefinite integral (polynomial)
+    // Indefinite integral: try standard Grade 12 PDF integral table first, then polynomial
     if (!polyTerms) {
-      throw new Error('For indefinite integrals int(...)dx, enter a polynomial (or use bounds int[a,b](...)dx for trig/exp).');
+      const stdIndef = this.tryStandardIndefiniteIntegral(raw, normalized, integrand);
+      if (stdIndef) {
+        return stdIndef;
+      }
+      throw new Error(
+        'For complex indefinite integrals, use "Solve with AI" (or enter polynomial/standard forms like int(1/x)dx, int(sin(2x))dx, int(ln(x))dx, int(1/(1+x^2))dx).',
+      );
     }
 
     const antiTerms = polyTerms.map((t) => ({ coeff: t.coeff / (t.exp + 1), exp: t.exp + 1 }));
@@ -845,10 +1392,252 @@ export class MathSolverService {
     };
   }
 
+  private tryStandardIndefiniteIntegral(
+    raw: string,
+    normalized: string,
+    integrand: string,
+  ): SolvedMathResult | null {
+    const compact = this.stripOuterParens(integrand).replace(/\s+/g, '');
+
+    const makeIntegral = (
+      result: string,
+      ruleTitleKm: string,
+      ruleTitleEn: string,
+      formula: string,
+      detailKm: string,
+      detailEn: string,
+    ): SolvedMathResult => ({
+      expression: raw,
+      normalizedExpression: normalized,
+      topic: 'INTEGRAL',
+      result,
+      steps: [
+        {
+          titleKm: ruleTitleKm,
+          titleEn: ruleTitleEn,
+          detailKm,
+          detailEn,
+          mathExpression: `យើងមាន : ${formula}`,
+        },
+        {
+          titleKm: 'សរសេរព្រីមីទីវចុងក្រោយ (+ C, C ∈ ℝ)',
+          titleEn: 'State final antiderivative (+ C, C ∈ ℝ)',
+          detailKm: `ដូចនេះ អាំងតេក្រាលមិនកំណត់ស្មើ ${result}។`,
+          detailEn: `Therefore the indefinite integral equals ${result}.`,
+          mathExpression: `ដូចនេះ : ∫(${this.prettify(integrand)}) dx = ${result}`,
+        },
+      ],
+      graph: null,
+    });
+
+    // 1 / x -> ln|x| + C
+    if (/^1\/x$/i.test(compact)) {
+      return makeIntegral(
+        'ln|x| + C',
+        'រូបមន្តអាំងតេក្រាល ∫(1/x)dx = ln|x| + C',
+        'Apply standard integral ∫(1/x)dx = ln|x| + C',
+        '∫(1/x) dx = ln|x| + C',
+        'ប្រើរូបមន្តអាំងតេក្រាលមូលដ្ឋាន (ទំព័រ 54)។',
+        'Apply the basic logarithmic antiderivative rule (PDF p. 54).',
+      );
+    }
+
+    // 1 / (x * ln(x)) -> ln|ln(x)| + C (PDF p. 62)
+    if (/^1\/\(x\*?ln\(x\)\)$/i.test(compact)) {
+      return makeIntegral(
+        'ln|ln(x)| + C',
+        'រូបមន្តអាំងតេក្រាលលោការីត ∫dx/(x·ln x) = ln|ln x| + C',
+        'Apply logarithmic integral ∫dx/(x·ln x) = ln|ln x| + C',
+        'តាង u = ln(x) ⇒ du = dx/x  ⇒  ∫du/u = ln|u| + C',
+        'ប្រើវិធីប្តូរអថេរ u = ln(x) (ទំព័រ 62)។',
+        'Substitute u = ln(x), du = dx/x (PDF p. 62).',
+      );
+    }
+
+    // 1 / (ax + b) -> (1/a)ln|ax + b| + C (PDF p. 59)
+    const linDen = compact.match(/^1\/\(([+-]?\d*(?:\.\d+)?)?\*?x([+-]\d+(?:\.\d+)?)?\)$/i);
+    if (linDen) {
+      const a = this.parseCoeff(linDen[1] ?? '');
+      const b = linDen[2] ? Number(linDen[2]) : 0;
+      const bStr = b === 0 ? '' : b > 0 ? ` + ${this.fmt(b)}` : ` − ${this.fmt(Math.abs(b))}`;
+      const coeffStr = Math.abs(a - 1) < 1e-9 ? '' : Math.abs(a + 1) < 1e-9 ? '−' : `(1/${this.fmt(a)})·`;
+      const ans = `${coeffStr}ln|${this.formatCoeffX(a)}${bStr}| + C`;
+      return makeIntegral(
+        ans,
+        'រូបមន្តអាំងតេក្រាលទម្រង់លីនេអ៊ែរ ∫dx/(ax + b)',
+        'Apply linear denominator integral ∫dx/(ax + b)',
+        '∫dx/(ax + b) = (1/a)·ln|ax + b| + C',
+        `ប្រើរូបមន្តទម្រង់ ax + b ដោយ a = ${this.fmt(a)} និង b = ${this.fmt(b)} (ទំព័រ 59)។`,
+        `Apply linear form with a = ${this.fmt(a)}, b = ${this.fmt(b)} (PDF p. 59).`,
+      );
+    }
+
+    // 1 / (a^2 + x^2) or 1 / (x^2 + a^2) -> (1/a)arctan(x/a) + C
+    const atanForm =
+      compact.match(/^1\/\((\d+(?:\.\d+)?)\+x\^2\)$/i) ||
+      compact.match(/^1\/\(x\^2\+(\d+(?:\.\d+)?)\)$/i);
+    if (atanForm) {
+      const aSq = Number(atanForm[1]);
+      const a = Math.sqrt(aSq);
+      const ans =
+        Math.abs(a - 1) < 1e-9
+          ? 'arctan(x) + C'
+          : `(1/${this.fmt(a)})·arctan(x/${this.fmt(a)}) + C`;
+      return makeIntegral(
+        ans,
+        'រូបមន្តអាំងតេក្រាល ∫dx/(a² + x²) = (1/a)arctan(x/a) + C',
+        'Apply inverse tangent integral ∫dx/(a² + x²)',
+        '∫dx/(a² + x²) = (1/a)·arctan(x/a) + C',
+        `កំណត់ a² = ${this.fmt(aSq)} ⇒ a = ${this.fmt(a)} (ទំព័រ 54)។`,
+        `Identify a² = ${this.fmt(aSq)} ⇒ a = ${this.fmt(a)} (PDF p. 54).`,
+      );
+    }
+
+    // 1 / sqrt(a^2 - x^2) -> arcsin(x/a) + C
+    const asinForm = compact.match(/^1\/sqrt\((\d+(?:\.\d+)?)-x\^2\)$/i);
+    if (asinForm) {
+      const aSq = Number(asinForm[1]);
+      const a = Math.sqrt(aSq);
+      const ans = Math.abs(a - 1) < 1e-9 ? 'arcsin(x) + C' : `arcsin(x/${this.fmt(a)}) + C`;
+      return makeIntegral(
+        ans,
+        'រូបមន្តអាំងតេក្រាល ∫dx/√(a² − x²) = arcsin(x/a) + C',
+        'Apply inverse sine integral ∫dx/√(a² − x²)',
+        '∫dx/√(a² − x²) = arcsin(x/a) + C',
+        `កំណត់ a² = ${this.fmt(aSq)} ⇒ a = ${this.fmt(a)} (ទំព័រ 54)។`,
+        `Identify a² = ${this.fmt(aSq)} ⇒ a = ${this.fmt(a)} (PDF p. 54).`,
+      );
+    }
+
+    // e^(ax) -> (1/a)e^(ax) + C
+    const expForm = compact.match(/^e\^\(?([+-]?\d*(?:\.\d+)?)?\*?x\)?$/i);
+    if (expForm) {
+      const a = this.parseCoeff(expForm[1] ?? '');
+      const prefix = Math.abs(a - 1) < 1e-9 ? '' : Math.abs(a + 1) < 1e-9 ? '−' : `(1/${this.fmt(a)})·`;
+      const ans = `${prefix}e^(${this.formatCoeffX(a)}) + C`;
+      return makeIntegral(
+        ans,
+        'រូបមន្តអាំងតេក្រាលអិចស្ប៉ូណង់ស្យែល ∫e^(ax)dx = (1/a)e^(ax) + C',
+        'Apply exponential integral ∫e^(ax)dx = (1/a)e^(ax) + C',
+        '∫e^(ax) dx = (1/a)·e^(ax) + C',
+        `ជំនួស a = ${this.fmt(a)} ក្នុងរូបមន្តអាំងតេក្រាលអិចស្ប៉ូណង់ស្យែល (ទំព័រ 61)។`,
+        `Apply exponential integral with a = ${this.fmt(a)} (PDF p. 61).`,
+      );
+    }
+
+    // a^x -> a^x / ln(a) + C
+    const baseExp = compact.match(/^(\d+(?:\.\d+)?)\^x$/i);
+    if (baseExp) {
+      const a = Number(baseExp[1]);
+      if (a > 0 && a !== 1) {
+        return makeIntegral(
+          `${this.fmt(a)}ˣ / ln(${this.fmt(a)}) + C`,
+          'រូបមន្តអាំងតេក្រាល ∫aˣ dx = aˣ / ln(a) + C',
+          'Apply general exponential integral ∫aˣ dx = aˣ / ln(a) + C',
+          '∫aˣ dx = aˣ / ln(a) + C',
+          `ជំនួសគោល a = ${this.fmt(a)} (ទំព័រ 61)។`,
+          `Apply base-a exponential integral with a = ${this.fmt(a)} (PDF p. 61).`,
+        );
+      }
+    }
+
+    // sin(ax) -> -(1/a)cos(ax) + C
+    const sinForm = compact.match(/^sin\(([+-]?\d*(?:\.\d+)?)?\*?x\)$/i);
+    if (sinForm) {
+      const a = this.parseCoeff(sinForm[1] ?? '');
+      const prefix = Math.abs(a - 1) < 1e-9 ? '−' : Math.abs(a + 1) < 1e-9 ? '' : `−(1/${this.fmt(a)})·`;
+      const ans = `${prefix}cos(${this.formatCoeffX(a)}) + C`;
+      return makeIntegral(
+        ans,
+        'រូបមន្តអាំងតេក្រាលត្រីកោណមាត្រ ∫sin(ax)dx = −(1/a)cos(ax) + C',
+        'Apply trigonometric integral ∫sin(ax)dx = −(1/a)cos(ax) + C',
+        '∫sin(ax) dx = −(1/a)·cos(ax) + C',
+        `ជំនួស a = ${this.fmt(a)} (ទំព័រ 55)។`,
+        `Apply sine antiderivative with a = ${this.fmt(a)} (PDF p. 55).`,
+      );
+    }
+
+    // cos(ax) -> (1/a)sin(ax) + C
+    const cosForm = compact.match(/^cos\(([+-]?\d*(?:\.\d+)?)?\*?x\)$/i);
+    if (cosForm) {
+      const a = this.parseCoeff(cosForm[1] ?? '');
+      const prefix = Math.abs(a - 1) < 1e-9 ? '' : Math.abs(a + 1) < 1e-9 ? '−' : `(1/${this.fmt(a)})·`;
+      const ans = `${prefix}sin(${this.formatCoeffX(a)}) + C`;
+      return makeIntegral(
+        ans,
+        'រូបមន្តអាំងតេក្រាលត្រីកោណមាត្រ ∫cos(ax)dx = (1/a)sin(ax) + C',
+        'Apply trigonometric integral ∫cos(ax)dx = (1/a)sin(ax) + C',
+        '∫cos(ax) dx = (1/a)·sin(ax) + C',
+        `ជំនួស a = ${this.fmt(a)} (ទំព័រ 55)។`,
+        `Apply cosine antiderivative with a = ${this.fmt(a)} (PDF p. 55).`,
+      );
+    }
+
+    // 1 / cos^2(x) -> tan(x) + C ; 1 / sin^2(x) -> -cot(x) + C
+    if (/^1\/cos\(x\)\^2$/i.test(compact) || /^1\/\(cos\(x\)\)\^2$/i.test(compact)) {
+      return makeIntegral(
+        'tan(x) + C',
+        'រូបមន្តអាំងតេក្រាល ∫dx/cos²(x) = tan(x) + C',
+        'Apply ∫dx/cos²(x) = tan(x) + C',
+        '∫(1/cos²x) dx = tan(x) + C',
+        'ប្រើរូបមន្តត្រីកោណមាត្រ (ទំព័រ 55)។',
+        'Apply standard sec²(x) antiderivative (PDF p. 55).',
+      );
+    }
+    if (/^1\/sin\(x\)\^2$/i.test(compact) || /^1\/\(sin\(x\)\)\^2$/i.test(compact)) {
+      return makeIntegral(
+        '−cot(x) + C',
+        'រូបមន្តអាំងតេក្រាល ∫dx/sin²(x) = −cot(x) + C',
+        'Apply ∫dx/sin²(x) = −cot(x) + C',
+        '∫(1/sin²x) dx = −cot(x) + C',
+        'ប្រើរូបមន្តត្រីកោណមាត្រ (ទំព័រ 55)។',
+        'Apply standard csc²(x) antiderivative (PDF p. 55).',
+      );
+    }
+
+    // ln(x) -> x*ln(x) - x + C (Integration by Parts, PDF p. 62)
+    if (/^ln\(x\)$/i.test(compact)) {
+      return makeIntegral(
+        'x·ln(x) − x + C',
+        'អាំងតេក្រាលដោយផ្នែក ∫ln(x)dx = x·ln(x) − x + C',
+        'Integration by Parts: ∫ln(x)dx = x·ln(x) − x + C',
+        'តាង u = ln(x) ⇒ du = dx/x\nតាង dv = dx ⇒ v = x\nគេបាន : ∫ln(x)dx = x·ln(x) − ∫dx = x·ln(x) − x + C',
+        'ប្រើវិធីអាំងតេក្រាលដោយផ្នែក ∫u dv = uv − ∫v du (ទំព័រ 62 & 64)។',
+        'Use integration by parts with u = ln(x) and dv = dx (PDF pp. 62 & 64).',
+      );
+    }
+
+    return null;
+  }
+
   // =========================================================================
-  // 5. សមីការឌីផេរ៉ង់ស្យែល (DIFFERENTIAL EQUATIONS)
+  // 5. សមីការឌីផេរ៉ង់ស្យែល (DIFFERENTIAL EQUATIONS — PDF §1–§8)
   // =========================================================================
   private solveDifferentialEquation(raw: string, normalized: string): SolvedMathResult {
+    // PDF §2 Direct: dy/dx = f(x)
+    const directMatch = normalized.match(/^dy\s*\/\s*dx\s*=\s*(.+)$/i);
+    if (directMatch) {
+      const rhs = directMatch[1].trim();
+      const integrated = this.solveIntegral(`int(${rhs})dx`, `int(${rhs})dx`);
+      return {
+        expression: raw,
+        normalizedExpression: normalized,
+        topic: 'DIFFERENTIAL_EQUATION',
+        result: `y = ${integrated.result}`,
+        steps: [
+          {
+            titleKm: 'សមីការឌីផេរ៉ង់ស្យែលទម្រង់ dy/dx = f(x) (§2)',
+            titleEn: 'Direct integration form dy/dx = f(x) (§2)',
+            detailKm: 'បំបែកអថេរ dy = f(x)dx រួចយកអាំងតេក្រាលទាំងសងខាង៖ y = ∫f(x)dx + C។',
+            detailEn: 'Separate dy = f(x)dx and integrate both sides: y = ∫f(x)dx + C.',
+            mathExpression: `យើងមាន : dy/dx = ${this.prettify(rhs)}\nគេបាន : y = ∫(${this.prettify(rhs)}) dx + C`,
+          },
+          ...integrated.steps,
+        ],
+        graph: null,
+      };
+    }
+
     const parts = normalized.split('=');
     if (parts.length !== 2) {
       throw new Error("Use format: y' + 2y = 0, y' + 2y = 6, or y'' - 5y' + 6y = 0");
@@ -972,61 +1761,61 @@ export class MathSolverService {
       };
     }
 
-    // 2nd-order homogeneous: a*y'' + b*y' + c*y = 0
-    if (Math.abs(rhsVal) > 1e-9) {
-      throw new Error("For 2nd-order Grade 12 differential equations, use homogeneous form ay'' + by' + cy = 0.");
+    // 2nd-order: a*y'' + b*y' + c*y = rhsVal (§7 homogeneous & §8 constant RHS)
+    if (Math.abs(rhsVal) > 1e-9 && Math.abs(c) < 1e-9) {
+      throw new Error("For non-homogeneous 2nd-order ODEs with c = 0 or variable p(x), click 'Solve with AI' for full §8 undetermined-coefficients solution.");
     }
 
     const delta = b * b - 4 * a * c;
     const steps: MathStep[] = [
       {
-        titleKm: 'សរសេរសមីការសម្គាល់ ar² + br + c = 0',
-        titleEn: 'Write the characteristic equation ar² + br + c = 0',
-        detailKm: `ជំនួស y'' ដោយ r², y' ដោយ r និង y ដោយ 1 (a = ${this.fmt(a)}, b = ${this.fmt(b)}, c = ${this.fmt(c)})។`,
-        detailEn: `Replace y'' → r², y' → r, y → 1 with a = ${this.fmt(a)}, b = ${this.fmt(b)}, c = ${this.fmt(c)}.`,
+        titleKm: 'សរសេរសមីការសម្គាល់ (E): aλ² + bλ + c = 0 (§7)',
+        titleEn: 'Write the characteristic equation (E): aλ² + bλ + c = 0 (§7)',
+        detailKm: `ជំនួស y'' ដោយ λ², y' ដោយ λ និង y ដោយ 1 (a = ${this.fmt(a)}, b = ${this.fmt(b)}, c = ${this.fmt(c)})។`,
+        detailEn: `Replace y'' → λ², y' → λ, y → 1 with a = ${this.fmt(a)}, b = ${this.fmt(b)}, c = ${this.fmt(c)}.`,
         mathExpression: `Δ = (${this.fmt(b)})² − 4(${this.fmt(a)})(${this.fmt(c)}) = ${this.fmt(delta)}`,
       },
     ];
 
-    let result: string;
+    let yh: string;
     if (delta > 1e-9) {
       const sq = Math.sqrt(delta);
       const r1 = (-b + sq) / (2 * a);
       const r2 = (-b - sq) / (2 * a);
-      result = `y = C₁e^(${this.formatCoeffX(r1)}) + C₂e^(${this.formatCoeffX(r2)})`;
+      yh = `C₁e^(${this.formatCoeffX(r1)}) + C₂e^(${this.formatCoeffX(r2)})`;
       steps.push(
         {
-          titleKm: 'គណនាឫសពិតពីរផ្សេងគ្នា r₁ និង r₂ (Δ > 0)',
-          titleEn: 'Find two distinct real roots r₁, r₂ (Δ > 0)',
-          detailKm: `ដោយ Δ = ${this.fmt(delta)} > 0 យើងបាន r₁ = ${this.fmt(r1)} និង r₂ = ${this.fmt(r2)}។`,
-          detailEn: `Distinct roots: r₁ = ${this.fmt(r1)} and r₂ = ${this.fmt(r2)}.`,
-          mathExpression: `r₁ = ${this.fmt(r1)},   r₂ = ${this.fmt(r2)}`,
+          titleKm: 'គណនាឫសពិតពីរផ្សេងគ្នា λ₁ និង λ₂ (Δ > 0)',
+          titleEn: 'Find two distinct real roots λ₁, λ₂ (Δ > 0)',
+          detailKm: `ដោយ Δ = ${this.fmt(delta)} > 0 យើងបាន λ₁ = ${this.fmt(r1)} និង λ₂ = ${this.fmt(r2)}។`,
+          detailEn: `Distinct roots: λ₁ = ${this.fmt(r1)} and λ₂ = ${this.fmt(r2)}.`,
+          mathExpression: `λ₁ = ${this.fmt(r1)},   λ₂ = ${this.fmt(r2)}`,
         },
         {
-          titleKm: 'សរសេរចម្លើយទូទៅនៃសមីការឌីផេរ៉ង់ស្យែល',
-          titleEn: 'Write the general solution',
-          detailKm: 'ប្រើទម្រង់ y = C₁e^(r₁x) + C₂e^(r₂x) (C₁, C₂ ∈ ℝ)។',
-          detailEn: 'Combine exponential basis solutions y = C₁e^(r₁x) + C₂e^(r₂x).',
-          mathExpression: result,
+          titleKm: 'សរសេរចម្លើយអូម៉ូសែន y_h = C₁e^(λ₁x) + C₂e^(λ₂x)',
+          titleEn: 'Write the homogeneous solution',
+          detailKm: 'ប្រើទម្រង់ y = C₁e^(λ₁x) + C₂e^(λ₂x) (C₁, C₂ ∈ ℝ)។',
+          detailEn: 'Combine exponential basis solutions y = C₁e^(λ₁x) + C₂e^(λ₂x).',
+          mathExpression: `y_h = ${yh}`,
         },
       );
     } else if (Math.abs(delta) <= 1e-9) {
       const r0 = -b / (2 * a);
-      result = `y = (C₁x + C₂)e^(${this.formatCoeffX(r0)})`;
+      yh = `(C₁x + C₂)e^(${this.formatCoeffX(r0)})`;
       steps.push(
         {
-          titleKm: 'គណនាឫសឌុប r₀ = −b / (2a) (Δ = 0)',
-          titleEn: 'Find repeated root r₀ (Δ = 0)',
-          detailKm: `ដោយ Δ = 0 យើងបានឫសឌុប r₀ = ${this.fmt(r0)}។`,
-          detailEn: `Repeated root r₀ = ${this.fmt(r0)}.`,
-          mathExpression: `r₀ = ${this.fmt(r0)}`,
+          titleKm: 'គណនាឫសឌុប λ₀ = −b / (2a) (Δ = 0)',
+          titleEn: 'Find repeated root λ₀ (Δ = 0)',
+          detailKm: `ដោយ Δ = 0 យើងបានឫសឌុប λ₀ = ${this.fmt(r0)}។`,
+          detailEn: `Repeated root λ₀ = ${this.fmt(r0)}.`,
+          mathExpression: `λ₀ = ${this.fmt(r0)}`,
         },
         {
-          titleKm: 'សរសេរចម្លើយទូទៅ y = (C₁x + C₂)e^(r₀x)',
-          titleEn: 'Write repeated-root general solution',
+          titleKm: 'សរសេរចម្លើយអូម៉ូសែន y_h = (C₁x + C₂)e^(λ₀x)',
+          titleEn: 'Write repeated-root homogeneous solution',
           detailKm: 'ប្រើទម្រង់ចម្លើយសម្រាប់ករណី Δ = 0 (C₁, C₂ ∈ ℝ)។',
-          detailEn: 'Apply standard repeated-root form (C₁x + C₂)e^(r₀x).',
-          mathExpression: result,
+          detailEn: 'Apply standard repeated-root form (C₁x + C₂)e^(λ₀x).',
+          mathExpression: `y_h = ${yh}`,
         },
       );
     } else {
@@ -1034,23 +1823,37 @@ export class MathSolverService {
       const beta = Math.sqrt(-delta) / Math.abs(2 * a);
       const expPrefix = Math.abs(alpha) < 1e-9 ? '' : `e^(${this.formatCoeffX(alpha)})`;
       const bx = this.formatCoeffX(beta);
-      result = `y = ${expPrefix}(C₁cos(${bx}) + C₂sin(${bx}))`;
+      yh = `${expPrefix}(C₁cos(${bx}) + C₂sin(${bx}))`;
       steps.push(
         {
-          titleKm: 'គណនាឫសកុំផ្លិច r = α ± βi (Δ < 0)',
-          titleEn: 'Find complex roots r = α ± βi (Δ < 0)',
+          titleKm: 'គណនាឫសកុំផ្លិច λ = α ± βi (Δ < 0)',
+          titleEn: 'Find complex roots λ = α ± βi (Δ < 0)',
           detailKm: `ដោយ Δ = ${this.fmt(delta)} < 0 យើងបាន α = ${this.fmt(alpha)} និង β = ${this.fmt(beta)}។`,
           detailEn: `Complex conjugate roots with α = ${this.fmt(alpha)} and β = ${this.fmt(beta)}.`,
-          mathExpression: `r = ${this.fmt(alpha)} ± ${this.fmt(beta)}i`,
+          mathExpression: `λ = ${this.fmt(alpha)} ± ${this.fmt(beta)}i`,
         },
         {
-          titleKm: 'សរសេរចម្លើយទូទៅ y = e^(αx)(C₁cos(βx) + C₂sin(βx))',
-          titleEn: 'Write oscillatory general solution',
+          titleKm: 'សរសេរចម្លើយអូម៉ូសែន y_h = e^(αx)(C₁cos(βx) + C₂sin(βx))',
+          titleEn: 'Write oscillatory homogeneous solution',
           detailKm: 'ប្រើទម្រង់ត្រីកោណមាត្រសម្រាប់ករណី Δ < 0 (C₁, C₂ ∈ ℝ)។',
           detailEn: 'Use trigonometric basis e^(αx)(C₁cos(βx) + C₂sin(βx)).',
-          mathExpression: result,
+          mathExpression: `y_h = ${yh}`,
         },
       );
+    }
+
+    let result = `y = ${yh}`;
+    if (Math.abs(rhsVal) > 1e-9) {
+      const yp = rhsVal / c;
+      const ypSign = yp >= 0 ? `+ ${this.fmt(yp)}` : `− ${this.fmt(Math.abs(yp))}`;
+      result = `y = ${yh} ${ypSign}`;
+      steps.push({
+        titleKm: 'រកចម្លើយពិសេស y_p និងបូកចម្លើយទូទៅ y = y_h + y_p (§8)',
+        titleEn: 'Find particular solution y_p and combine y = y_h + y_p (§8)',
+        detailKm: `ដោយ λ = 0 មិនមែនជាឫសនៃ (E) តាង y_p = A ⇒ ${this.fmt(c)}·A = ${this.fmt(rhsVal)} ⇒ y_p = ${this.fmt(yp)}។`,
+        detailEn: `Since λ = 0 is not a characteristic root, try y_p = A ⇒ y_p = ${this.fmt(yp)}.`,
+        mathExpression: `y_p = ${this.fmt(yp)}\nដូចនេះ : ${result}`,
+      });
     }
 
     return {
@@ -1064,36 +1867,68 @@ export class MathSolverService {
   }
 
   // =========================================================================
-  // 6. អនុគមន៍ (FUNCTIONS & DERIVATIVES)
+  // 6. អនុគមន៍ & ដេរីវេ (FUNCTIONS & ALL 31 DERIVATIVE RULES)
   // =========================================================================
   private solveFunction(raw: string, normalized: string): SolvedMathResult {
-    const derivMatch = normalized.match(/^d\/dx\s*\((.+)\)$/i);
+    // PDF §31: Tangent line equation tangent(f(x), x0)
+    const tangentMatch = normalized.match(/^tangent\s*\((.+),\s*([^,]+)\)$/i);
+    if (tangentMatch) {
+      const exprStr = tangentMatch[1].trim();
+      const x0 = this.evaluateReal(tangentMatch[2].trim(), 0);
+      if (!Number.isFinite(x0)) {
+        throw new Error('For tangent(expr, x0), x0 must be a real number.');
+      }
+      const sym = differentiateSymbolic(exprStr);
+      const f = (x: number) => this.evaluateReal(exprStr, x);
+      const y0 = f(x0);
+      const m = evalAst(sym.derivativeNode, x0);
+      if (!Number.isFinite(y0) || !Number.isFinite(m)) {
+        throw new Error(`Function or derivative is undefined at x₀ = ${this.fmt(x0)}.`);
+      }
+      const b = y0 - m * x0;
+      const eq = this.formatLineEquation(m, b);
+      return {
+        expression: raw,
+        normalizedExpression: normalized,
+        topic: 'FUNCTION',
+        result: eq,
+        steps: [
+          {
+            titleKm: 'គណនាដេរីវេ f\'(x) និងមេគុណប្រាប់ទិស m = f\'(x₀) (§31)',
+            titleEn: 'Compute derivative f\'(x) and slope m = f\'(x₀) (§31)',
+            detailKm: `គណនា f'(x) = ${sym.derivativePretty} រួចជំនួស x₀ = ${this.fmt(x0)} យើងបាន m = ${this.fmt(m)} និង f(${this.fmt(x0)}) = ${this.fmt(y0)}។`,
+            detailEn: `Derivative f'(x) = ${sym.derivativePretty}. At x₀ = ${this.fmt(x0)}, slope m = ${this.fmt(m)} and y₀ = ${this.fmt(y0)}.`,
+            mathExpression: `f'(x) = ${sym.derivativePretty}\nm = f'(${this.fmt(x0)}) = ${this.fmt(m)},   y₀ = f(${this.fmt(x0)}) = ${this.fmt(y0)}`,
+          },
+          {
+            titleKm: 'សមីការបន្ទាត់ប៉ះ y = f\'(x₀)(x − x₀) + f(x₀) (§31)',
+            titleEn: 'Apply tangent line equation y = f\'(x₀)(x − x₀) + f(x₀) (§31)',
+            detailKm: 'ជំនួស m, x₀, y₀ ចូលក្នុងសមីការបន្ទាត់ប៉ះ រួចបង្រួម។',
+            detailEn: 'Substitute m, x₀, and y₀ into the tangent line equation and simplify.',
+            mathExpression: `យើងមាន : y = ${this.fmt(m)}(x − ${this.fmt(x0)}) + ${this.fmt(y0)}\nដូចនេះ : ${eq}`,
+          },
+        ],
+        graph: this.buildGraph(`f(x) = ${this.prettify(exprStr)}`, f, [x0], x0),
+      };
+    }
+
+    const derivMatch =
+      normalized.match(/^d\/dx\s*\((.+)\)$/i) ||
+      (!normalized.includes('=') ? normalized.match(/^\((.+)\)\s*'$/) : null);
+
     if (derivMatch) {
       const inner = derivMatch[1].trim();
-      const terms = this.tryParsePolynomial(inner);
-      if (!terms) {
-        throw new Error('Enter a polynomial inside d/dx(...), e.g., d/dx(x^3 - 3x + 2).');
-      }
-      const dTerms = this.differentiatePoly(terms);
-      const dStr = this.formatPolyTerms(dTerms);
-      const evalD = (x: number) => dTerms.reduce((s, t) => s + t.coeff * Math.pow(x, t.exp), 0);
+      const sym = differentiateSymbolic(inner);
+      const evalD = (x: number) => evalAst(sym.derivativeNode, x);
       const roots = this.findNumericRoots(evalD, -10, 10);
 
       return {
         expression: raw,
         normalizedExpression: normalized,
         topic: 'FUNCTION',
-        result: `f'(x) = ${dStr}`,
-        steps: [
-          {
-            titleKm: 'អនុវត្តរូបមន្តដេរីវេនៃពហុធា d/dx(a·xⁿ) = a·n·xⁿ⁻¹',
-            titleEn: 'Apply the power rule to each term',
-            detailKm: 'គណនាដេរីវេតាមតួនីមួយៗនៃអនុគមន៍ (ដេរីវេចំនួនថេរស្មើ 0)។',
-            detailEn: 'Differentiate each polynomial term individually.',
-            mathExpression: `f'(x) = ${dStr}`,
-          },
-        ],
-        graph: this.buildGraph(`f'(x) = ${dStr}`, evalD, roots, 0),
+        result: `y' = ${sym.derivativePretty}`,
+        steps: sym.steps,
+        graph: this.buildGraph(`y' = ${sym.derivativePretty}`, evalD, roots, 0),
       };
     }
 
@@ -1106,7 +1941,6 @@ export class MathSolverService {
     const f = (x: number) => this.evaluateReal(rhs, x);
     const y0 = f(0);
     const roots = this.findNumericRoots(f, -10, 10);
-    const polyTerms = this.tryParsePolynomial(rhs);
 
     const steps: MathStep[] = [
       {
@@ -1124,18 +1958,24 @@ export class MathSolverService {
 
     let resultSummary = '';
 
-    if (polyTerms) {
-      const dTerms = this.differentiatePoly(polyTerms);
-      const dStr = this.formatPolyTerms(dTerms);
-      const evalD = (x: number) => dTerms.reduce((s, t) => s + t.coeff * Math.pow(x, t.exp), 0);
+    try {
+      const sym = differentiateSymbolic(rhs);
+      const evalD = (x: number) => evalAst(sym.derivativeNode, x);
       const critPts = this.findNumericRoots(evalD, -10, 10);
+      const ruleNums = sym.appliedRules.map((r) => `#${r.ruleNo}`).join(', ');
 
       steps.push({
-        titleKm: "គណនាដេរីវេទី១ f'(x) ដើម្បីសិក្សាអថេរភាព",
-        titleEn: "Compute first derivative f'(x) for monotonicity",
-        detailKm: 'ដេរីវេទី១ បង្ហាញពីចន្លោះកើន ចន្លោះចុះ និងចំណុចបរមានៃខ្សែកោង។',
-        detailEn: 'The first derivative identifies increasing/decreasing intervals and local extrema.',
-        mathExpression: `f'(x) = ${dStr}`,
+        titleKm: `គណនាដេរីវេទី១ f'(x) (រូបមន្ត ${ruleNums || 'ដេរីវេ'})`,
+        titleEn: `Compute first derivative f'(x) (Rule ${ruleNums || 'derivative'})`,
+        detailKm:
+          sym.appliedRules.length > 0
+            ? `ប្រើរូបមន្តដេរីវេថ្នាក់ទី១២៖ ${sym.appliedRules.map((r) => r.formula).join(' , ')}`
+            : 'ដេរីវេទី១ បង្ហាញពីចន្លោះកើន ចន្លោះចុះ និងចំណុចបរមានៃខ្សែកោង។',
+        detailEn:
+          sym.appliedRules.length > 0
+            ? `Applied Grade 12 derivative rule(s): ${sym.appliedRules.map((r) => r.formula).join(' , ')}`
+            : 'First derivative identifies monotonicity and local extrema.',
+        mathExpression: `f'(x) = ${sym.derivativePretty}`,
       });
 
       const critDesc =
@@ -1157,8 +1997,52 @@ export class MathSolverService {
         mathExpression: critDesc,
       });
 
-      resultSummary = `f'(x) = ${dStr}` + (critPts.length > 0 ? ` | Extrema: ${critDesc}` : '');
-    } else {
+      // PDF §32 Parity & §33 Inflection Point f''(x) = 0
+      const paritySamples = [0.5, 1.3, 2.7];
+      const isEven = paritySamples.every((v) => {
+        const a = f(v);
+        const b = f(-v);
+        return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 1e-4;
+      });
+      const isOdd = paritySamples.every((v) => {
+        const a = f(v);
+        const b = f(-v);
+        return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a + b) < 1e-4;
+      });
+      const parityKm = isEven
+        ? 'អនុគមន៍គូ (f(−x) = f(x) • ឆ្លុះធៀបអ័ក្ស Oy)'
+        : isOdd
+          ? 'អនុគមន៍សេស (f(−x) = −f(x) • ឆ្លុះធៀបគល់ O)'
+          : 'មិនមែនអនុគមន៍គូ និងមិនមែនសេស';
+      const parityEn = isEven
+        ? 'Even function (f(−x) = f(x), y-axis symmetry)'
+        : isOdd
+          ? 'Odd function (f(−x) = −f(x), origin symmetry)'
+          : 'Neither even nor odd';
+
+      try {
+        const sym2 = differentiateAst(sym.derivativeNode);
+        const evalD2 = (x: number) => evalAst(sym2.derivativeNode, x);
+        const inflPts = this.findNumericRoots(evalD2, -10, 10).filter(
+          (ix) => evalD2(ix - 1e-3) * evalD2(ix + 1e-3) < 0,
+        );
+        const inflDesc =
+          inflPts.length > 0
+            ? inflPts.map((ix) => `I(${this.fmt(ix)}, ${this.fmt(f(ix))})`).join(' ,  ')
+            : 'គ្មានចំណុចរបត់ / None';
+        steps.push({
+          titleKm: "ភាពគូ-សេស (§32) និងចំណុចរបត់ f''(x) = 0 (§33)",
+          titleEn: "Parity (§32) & Inflection point f''(x) = 0 (§33)",
+          detailKm: `${parityKm}។ ដេរីវេទី២ f''(x) = ${sym2.derivativePretty} ⇒ ចំណុចរបត់៖ ${inflDesc}។`,
+          detailEn: `${parityEn}. Second derivative f''(x) = ${sym2.derivativePretty} ⇒ Inflection: ${inflDesc}.`,
+          mathExpression: `f''(x) = ${sym2.derivativePretty}\nចំណុចរបត់ : ${inflDesc}`,
+        });
+      } catch {
+        // Ignore if 2nd derivative cannot be simplified
+      }
+
+      resultSummary = `f'(x) = ${sym.derivativePretty}` + (critPts.length > 0 ? ` | Extrema: ${critDesc}` : '');
+    } catch {
       const rootStr = roots.length > 0 ? roots.map((r) => `x = ${this.fmt(r)}`).join(', ') : `f(0) = ${this.fmt(y0)}`;
       steps.push({
         titleKm: 'រកឫសប្រសព្វជាមួយអ័ក្ស x (f(x) = 0)',
@@ -1181,19 +2065,112 @@ export class MathSolverService {
   }
 
   // =========================================================================
-  // 7. ធរណីមាត្រ (3D SPACE GEOMETRY & CONICS)
+  // 7. ធរណីមាត្រ (3D SPACE GEOMETRY §13–§36 & CONICS pp. 8–12)
   // =========================================================================
   private isConicEquation(normalized: string): boolean {
-    return /^x\^2\s*\/\s*\d+(?:\.\d+)?\s*[+-]\s*y\^2\s*\/\s*\d+(?:\.\d+)?\s*=\s*1$/i.test(normalized);
+    const compact = normalized.replace(/\s+/g, '');
+    return (
+      /^x\^2\/\d+(?:\.\d+)?[+-]y\^2\/\d+(?:\.\d+)?=1$/i.test(compact) ||
+      /^y\^2\/\d+(?:\.\d+)?-x\^2\/\d+(?:\.\d+)?=1$/i.test(compact) ||
+      /^\(x[+-]\d+(?:\.\d+)?\)\^2\/\d+(?:\.\d+)?[+-]\(y[+-]\d+(?:\.\d+)?\)\^2\/\d+(?:\.\d+)?=1$/i.test(compact) ||
+      /^\(y[+-]\d+(?:\.\d+)?\)\^2\/\d+(?:\.\d+)?-\(x[+-]\d+(?:\.\d+)?\)\^2\/\d+(?:\.\d+)?=1$/i.test(compact) ||
+      /^y\^2=[+-]?\d+(?:\.\d+)?\*?x$/i.test(compact) ||
+      /^x\^2=[+-]?\d+(?:\.\d+)?\*?y$/i.test(compact) ||
+      /^\(y[+-]\d+(?:\.\d+)?\)\^2=[+-]?\d+(?:\.\d+)?\*?\(x[+-]\d+(?:\.\d+)?\)$/i.test(compact) ||
+      /^\(x[+-]\d+(?:\.\d+)?\)\^2=[+-]?\d+(?:\.\d+)?\*?\(y[+-]\d+(?:\.\d+)?\)$/i.test(compact)
+    );
   }
 
   private solveGeometry(raw: string, normalized: string): SolvedMathResult {
-    // Conics: Ellipse or Hyperbola x^2/A + y^2/B = 1
-    const conic = normalized.match(/^x\^2\s*\/\s*(\d+(?:\.\d+)?)\s*([+-])\s*y\^2\s*\/\s*(\d+(?:\.\d+)?)\s*=\s*1$/i);
-    if (conic) {
-      const aSq = Number(conic[1]);
-      const sign = conic[2];
-      const bSq = Number(conic[3]);
+    const compact = normalized.replace(/\s+/g, '');
+
+    // Conic 1: Parabola (PDF pp. 8–9)
+    const paraHOrigin = compact.match(/^y\^2=([+-]?\d+(?:\.\d+)?)\*?x$/i);
+    const paraVOrigin = compact.match(/^x\^2=([+-]?\d+(?:\.\d+)?)\*?y$/i);
+    const paraHShift = compact.match(/^\(y([+-]\d+(?:\.\d+)?)\)\^2=([+-]?\d+(?:\.\d+)?)\*?\(x([+-]\d+(?:\.\d+)?)\)$/i);
+    const paraVShift = compact.match(/^\(x([+-]\d+(?:\.\d+)?)\)\^2=([+-]?\d+(?:\.\d+)?)\*?\(y([+-]\d+(?:\.\d+)?)\)$/i);
+    if (paraHOrigin || paraVOrigin || paraHShift || paraVShift) {
+      const horizontal = Boolean(paraHOrigin || paraHShift);
+      const fourP = Number(
+        paraHOrigin?.[1] ?? paraVOrigin?.[1] ?? paraHShift?.[2] ?? paraVShift?.[2],
+      );
+      const p = fourP / 4;
+      const h = paraHShift ? -Number(paraHShift[3]) : paraVShift ? -Number(paraVShift[1]) : 0;
+      const k = paraHShift ? -Number(paraHShift[1]) : paraVShift ? -Number(paraVShift[3]) : 0;
+      const focus = horizontal
+        ? `F(${this.fmt(h + p)}, ${this.fmt(k)})`
+        : `F(${this.fmt(h)}, ${this.fmt(k + p)})`;
+      const directrix = horizontal ? `x = ${this.fmt(h - p)}` : `y = ${this.fmt(k - p)}`;
+      const axis = horizontal ? `y = ${this.fmt(k)}` : `x = ${this.fmt(h)}`;
+      const formLabel = horizontal ? '(y − k)² = 4p(x − h)' : '(x − h)² = 4p(y − k)';
+
+      return {
+        expression: raw,
+        normalizedExpression: normalized,
+        topic: 'GEOMETRY',
+        result: `Parabola: V(${this.fmt(h)}, ${this.fmt(k)}), p=${this.fmt(p)}, ${focus}, D: ${directrix}`,
+        steps: [
+          {
+            titleKm: `កំណត់ទម្រង់ស្តង់ដារប៉ារ៉ាបូល ${formLabel}`,
+            titleEn: `Identify standard Parabola form ${formLabel}`,
+            detailKm: `កំពូល V(${this.fmt(h)}, ${this.fmt(k)}), 4p = ${this.fmt(fourP)} នាំឱ្យ p = ${this.fmt(p)}។`,
+            detailEn: `Vertex V(${this.fmt(h)}, ${this.fmt(k)}), 4p = ${this.fmt(fourP)} ⇒ p = ${this.fmt(p)}.`,
+            mathExpression: `V(${this.fmt(h)}, ${this.fmt(k)}),   p = ${this.fmt(p)}`,
+          },
+          {
+            titleKm: 'រកកំណុំ F បន្ទាត់ប្រាប់ទិស D និងអ័ក្សឆ្លុះ',
+            titleEn: 'Compute Focus F, Directrix D, and Axis of symmetry',
+            detailKm: `កំណុំ ${focus}, បន្ទាត់ប្រាប់ទិស D: ${directrix} និងអ័ក្សឆ្លុះ ${axis}។`,
+            detailEn: `Focus ${focus}, directrix D: ${directrix}, axis of symmetry ${axis}.`,
+            mathExpression: `កំណុំ : ${focus}\nបន្ទាត់ប្រាប់ទិស D : ${directrix}\nអ័ក្សឆ្លុះ : ${axis}`,
+          },
+        ],
+        graph: null,
+      };
+    }
+
+    // Conic 2: Shifted or origin Ellipse / Hyperbola (PDF pp. 10–12)
+    const conicXY =
+      compact.match(/^x\^2\/(\d+(?:\.\d+)?)([+-])y\^2\/(\d+(?:\.\d+)?)=1$/i) ||
+      compact.match(/^\(x([+-]\d+(?:\.\d+)?)\)\^2\/(\d+(?:\.\d+)?)([+-])\(y([+-]\d+(?:\.\d+)?)\)\^2\/(\d+(?:\.\d+)?)=1$/i);
+    const conicYX =
+      compact.match(/^y\^2\/(\d+(?:\.\d+)?)-x\^2\/(\d+(?:\.\d+)?)=1$/i) ||
+      compact.match(/^\(y([+-]\d+(?:\.\d+)?)\)\^2\/(\d+(?:\.\d+)?)-\(x([+-]\d+(?:\.\d+)?)\)\^2\/(\d+(?:\.\d+)?)=1$/i);
+
+    if (conicXY || conicYX) {
+      let h = 0;
+      let k = 0;
+      let aSq: number;
+      let bSq: number;
+      let sign: '+' | '-';
+      let yFirst = false;
+
+      if (conicXY) {
+        if (conicXY.length === 4) {
+          aSq = Number(conicXY[1]);
+          sign = conicXY[2] as '+' | '-';
+          bSq = Number(conicXY[3]);
+        } else {
+          h = -Number(conicXY[1]);
+          aSq = Number(conicXY[2]);
+          sign = conicXY[3] as '+' | '-';
+          k = -Number(conicXY[4]);
+          bSq = Number(conicXY[5]);
+        }
+      } else {
+        yFirst = true;
+        sign = '-';
+        if (conicYX!.length === 3) {
+          aSq = Number(conicYX![1]);
+          bSq = Number(conicYX![2]);
+        } else {
+          k = -Number(conicYX![1]);
+          aSq = Number(conicYX![2]);
+          h = -Number(conicYX![3]);
+          bSq = Number(conicYX![4]);
+        }
+      }
+
       const a = Math.sqrt(aSq);
       const b = Math.sqrt(bSq);
 
@@ -1201,58 +2178,259 @@ export class MathSolverService {
         const major = Math.max(a, b);
         const minor = Math.min(a, b);
         const c = Math.sqrt(Math.abs(aSq - bSq));
+        const e = major > 0 ? c / major : 0;
         const horizontal = aSq >= bSq;
-        const foci = horizontal ? `(±${this.fmt(c)}, 0)` : `(0, ±${this.fmt(c)})`;
-        const vertices = horizontal ? `(±${this.fmt(major)}, 0)` : `(0, ±${this.fmt(major)})`;
+        const foci = horizontal
+          ? `(${this.fmt(h)} ± ${this.fmt(c)}, ${this.fmt(k)})`
+          : `(${this.fmt(h)}, ${this.fmt(k)} ± ${this.fmt(c)})`;
+        const vertices = horizontal
+          ? `(${this.fmt(h)} ± ${this.fmt(major)}, ${this.fmt(k)})`
+          : `(${this.fmt(h)}, ${this.fmt(k)} ± ${this.fmt(major)})`;
         return {
           expression: raw,
           normalizedExpression: normalized,
           topic: 'GEOMETRY',
-          result: `Ellipse: a=${this.fmt(major)}, b=${this.fmt(minor)}, c=${this.fmt(c)}`,
+          result: `Ellipse: a=${this.fmt(major)}, b=${this.fmt(minor)}, c=${this.fmt(c)}, e=${this.fmt(e)}`,
           steps: [
             {
-              titleKm: 'កំណត់ប្រភេទកោនិក (អេលីប) និងកន្លះអ័ក្ស a, b',
-              titleEn: 'Identify Ellipse and semi-axes a, b',
-              detailKm: `សមីការអេលីបមានផ្ចិត O(0,0), កន្លះអ័ក្សធំ a = ${this.fmt(major)} និងកន្លះអ័ក្សតូច b = ${this.fmt(minor)}។`,
-              detailEn: `Centered at O(0,0) with semi-major axis a = ${this.fmt(major)} and semi-minor axis b = ${this.fmt(minor)}.`,
-              mathExpression: `a = ${this.fmt(major)},  b = ${this.fmt(minor)}`,
+              titleKm: 'កំណត់ប្រភេទកោនិក (អេលីប) ផ្ចិត និងកន្លះអ័ក្ស a, b',
+              titleEn: 'Identify Ellipse center and semi-axes a, b',
+              detailKm: `ផ្ចិត I(${this.fmt(h)}, ${this.fmt(k)}), កន្លះអ័ក្សធំ a = ${this.fmt(major)} (2a = ${this.fmt(2 * major)}), កន្លះអ័ក្សតូច b = ${this.fmt(minor)} (2b = ${this.fmt(2 * minor)})។`,
+              detailEn: `Center I(${this.fmt(h)}, ${this.fmt(k)}), semi-major a = ${this.fmt(major)}, semi-minor b = ${this.fmt(minor)}.`,
+              mathExpression: `I(${this.fmt(h)}, ${this.fmt(k)}),   a = ${this.fmt(major)},   b = ${this.fmt(minor)}`,
             },
             {
-              titleKm: 'គណនាចម្ងាយកំណុំ c = √(a² − b²) និងកំពូល',
-              titleEn: 'Compute focal distance c = √(a² − b²) and vertices',
-              detailKm: `កំពូលធំ ${vertices} និងកំណុំ F₁, F₂ ${foci}។`,
-              detailEn: `Major vertices at ${vertices} and foci at ${foci}.`,
-              mathExpression: `c = ${this.fmt(c)},  F = ${foci}`,
+              titleKm: 'គណនាចម្ងាយកំណុំ c = √(a² − b²), អិចសង់ទ្រីស៊ីតេ e = c/a និងកំពូល',
+              titleEn: 'Compute c = √(a² − b²), eccentricity e = c/a, vertices & foci',
+              detailKm: `កំពូលធំ ${vertices}, កំណុំ F₁, F₂ ${foci} និង e = c/a = ${this.fmt(e)}។`,
+              detailEn: `Major vertices ${vertices}, foci ${foci}, eccentricity e = ${this.fmt(e)}.`,
+              mathExpression: `c = ${this.fmt(c)},   e = ${this.fmt(e)}\nF = ${foci}`,
             },
           ],
           graph: null,
         };
       } else {
         const c = Math.sqrt(aSq + bSq);
+        const e = a > 0 ? c / a : 0;
+        const foci = yFirst
+          ? `(${this.fmt(h)}, ${this.fmt(k)} ± ${this.fmt(c)})`
+          : `(${this.fmt(h)} ± ${this.fmt(c)}, ${this.fmt(k)})`;
+        const asymSlope = yFirst ? `${this.fmt(a)}/${this.fmt(b)}` : `${this.fmt(b)}/${this.fmt(a)}`;
+        const asym =
+          h === 0 && k === 0
+            ? `y = ±(${asymSlope})x`
+            : `y = ${this.fmt(k)} ± (${asymSlope})(x − ${this.fmt(h)})`;
         return {
           expression: raw,
           normalizedExpression: normalized,
           topic: 'GEOMETRY',
-          result: `Hyperbola: a=${this.fmt(a)}, b=${this.fmt(b)}, c=${this.fmt(c)}`,
+          result: `Hyperbola: a=${this.fmt(a)}, b=${this.fmt(b)}, c=${this.fmt(c)}, e=${this.fmt(e)}`,
           steps: [
             {
-              titleKm: 'កំណត់ប្រភេទកោនិក (អ៊ីពែបូល) និងប៉ារ៉ាម៉ែត្រ a, b',
-              titleEn: 'Identify Hyperbola parameters a, b',
-              detailKm: `អ៊ីពែបូលមានផ្ចិត O(0,0), a = ${this.fmt(a)}, b = ${this.fmt(b)} និងអាស៊ីមតូត y = ±(${this.fmt(b)}/${this.fmt(a)})x។`,
-              detailEn: `Centered at O(0,0) with a = ${this.fmt(a)}, b = ${this.fmt(b)}, asymptotes y = ±(${this.fmt(b)}/${this.fmt(a)})x.`,
-              mathExpression: `a = ${this.fmt(a)},  b = ${this.fmt(b)}`,
+              titleKm: 'កំណត់ប្រភេទកោនិក (អ៊ីពែបូល) ផ្ចិត ប៉ារ៉ាម៉ែត្រ a, b និងអាស៊ីមតូត',
+              titleEn: 'Identify Hyperbola center, parameters a, b & asymptotes',
+              detailKm: `ផ្ចិត I(${this.fmt(h)}, ${this.fmt(k)}), a = ${this.fmt(a)}, b = ${this.fmt(b)} និងអាស៊ីមតូត ${asym}។`,
+              detailEn: `Center I(${this.fmt(h)}, ${this.fmt(k)}), a = ${this.fmt(a)}, b = ${this.fmt(b)}, asymptotes ${asym}.`,
+              mathExpression: `a = ${this.fmt(a)},   b = ${this.fmt(b)}\nអាស៊ីមតូត : ${asym}`,
             },
             {
-              titleKm: 'គណនាចម្ងាយកំណុំ c = √(a² + b²)',
-              titleEn: 'Compute focal distance c = √(a² + b²)',
-              detailKm: `កំណុំទាំងពីរគឺ F₁(−${this.fmt(c)}, 0) និង F₂(${this.fmt(c)}, 0)។`,
-              detailEn: `Foci located at (±${this.fmt(c)}, 0).`,
-              mathExpression: `c = ${this.fmt(c)},  F = (±${this.fmt(c)}, 0)`,
+              titleKm: 'គណនាចម្ងាយកំណុំ c = √(a² + b²) និង e = c/a',
+              titleEn: 'Compute focal distance c = √(a² + b²) and eccentricity e = c/a',
+              detailKm: `កំណុំទាំងពីរគឺ F ${foci} និង e = ${this.fmt(e)}។`,
+              detailEn: `Foci at ${foci} and eccentricity e = ${this.fmt(e)}.`,
+              mathExpression: `c = ${this.fmt(c)},   e = ${this.fmt(e)}\nF = ${foci}`,
             },
           ],
           graph: null,
         };
       }
+    }
+
+    // PDF §26: Sphere sphere((a,b,c), r)
+    const sphereMatch = normalized.match(/^sphere\s*\(\s*\(([^)]+)\)\s*,\s*([^)]+)\s*\)$/i);
+    if (sphereMatch) {
+      const [a, b, c] = this.parseVec3(sphereMatch[1]);
+      const r = this.evaluateReal(sphereMatch[2], 0);
+      if (!Number.isFinite(r) || r <= 0) throw new Error('Sphere radius r must be positive.');
+      const term = (v: string, val: number) =>
+        Math.abs(val) < 1e-9 ? `${v}²` : `(${v} ${val > 0 ? '−' : '+'} ${this.fmt(Math.abs(val))})²`;
+      const eq = `${term('x', a)} + ${term('y', b)} + ${term('z', c)} = ${this.fmt(r * r)}`;
+      return {
+        expression: raw,
+        normalizedExpression: normalized,
+        topic: 'GEOMETRY',
+        result: eq,
+        steps: [
+          {
+            titleKm: 'រូបមន្តសមីការស្វ៊ែរក្នុងលំហ (§26)',
+            titleEn: 'Apply 3D Sphere Equation (§26)',
+            detailKm: `ស្វ៊ែរផ្ចិត I(${this.fmt(a)}, ${this.fmt(b)}, ${this.fmt(c)}) និងកាំ r = ${this.fmt(r)} មានសមីការ (x−a)²+(y−b)²+(z−c)² = r²។`,
+            detailEn: `Sphere with center I(${this.fmt(a)}, ${this.fmt(b)}, ${this.fmt(c)}) and radius r = ${this.fmt(r)}.`,
+            mathExpression: `យើងមាន : (x − a)² + (y − b)² + (z − c)² = r²\nដូចនេះ : ${eq}`,
+          },
+        ],
+        graph: null,
+      };
+    }
+
+    // PDF §29: Point-to-Plane distance dplane((x0,y0,z0), (a,b,c,d))
+    const dplaneMatch = normalized.match(/^dplane\s*\(\s*\(([^)]+)\)\s*,\s*\(([^)]+)\)\s*\)$/i);
+    if (dplaneMatch) {
+      const [x0, y0, z0] = this.parseVec3(dplaneMatch[1]);
+      const planeParts = dplaneMatch[2].split(',').map((s) => this.evaluateReal(s.trim(), 0));
+      if (planeParts.length !== 4 || planeParts.some((n) => !Number.isFinite(n))) {
+        throw new Error('Use dplane((x0,y0,z0), (a,b,c,d)) for plane ax + by + cz + d = 0.');
+      }
+      const [a, b, c, d] = planeParts;
+      const denomSq = a * a + b * b + c * c;
+      if (denomSq < 1e-12) throw new Error('Plane normal vector (a,b,c) cannot be zero.');
+      const num = Math.abs(a * x0 + b * y0 + c * z0 + d);
+      const dist = num / Math.sqrt(denomSq);
+      return {
+        expression: raw,
+        normalizedExpression: normalized,
+        topic: 'GEOMETRY',
+        result: `d(M, (P)) = ${this.fmt(dist)} (${this.fmt(num)} / √${this.fmt(denomSq)})`,
+        steps: [
+          {
+            titleKm: 'រូបមន្តចម្ងាយពីចំណុចទៅប្លង់ d(M, (P)) (§29)',
+            titleEn: 'Apply Point-to-Plane Distance Formula (§29)',
+            detailKm: `ប្លង់ (P): ${this.formatPlaneEquation(a, b, c, d)} និងចំណុច M(${this.fmt(x0)}, ${this.fmt(y0)}, ${this.fmt(z0)})។`,
+            detailEn: `Plane (P): ${this.formatPlaneEquation(a, b, c, d)}, point M(${this.fmt(x0)}, ${this.fmt(y0)}, ${this.fmt(z0)}).`,
+            mathExpression: `យើងមាន : d(M, (P)) = |ax₀ + by₀ + cz₀ + d| / √(a² + b² + c²)\nគេបាន : d = |${this.fmt(a)}(${this.fmt(x0)}) + ${this.fmt(b)}(${this.fmt(y0)}) + ${this.fmt(c)}(${this.fmt(z0)}) + ${this.fmt(d)}| / √(${this.fmt(denomSq)})`,
+          },
+          {
+            titleKm: 'លទ្ធផលចម្ងាយចុងក្រោយ',
+            titleEn: 'Final distance value',
+            detailKm: `ចម្ងាយស្មើ ${this.fmt(num)} / √${this.fmt(denomSq)} ≈ ${this.fmt(dist)}។`,
+            detailEn: `Distance equals ${this.fmt(num)} / √${this.fmt(denomSq)} ≈ ${this.fmt(dist)}.`,
+            mathExpression: `ដូចនេះ : d(M, (P)) = ${this.fmt(num)} / √${this.fmt(denomSq)} ≈ ${this.fmt(dist)}`,
+          },
+        ],
+        graph: null,
+      };
+    }
+
+    // PDF §31: Centroid of triangle centroid((A),(B),(C)) & §23 Plane through 3 points plane3((A),(B),(C))
+    const threePtMatch = normalized.match(/^(centroid|plane3)\s*\(\s*\(([^)]+)\)\s*,\s*\(([^)]+)\)\s*,\s*\(([^)]+)\)\s*\)$/i);
+    if (threePtMatch) {
+      const mode = threePtMatch[1].toLowerCase();
+      const A = this.parseVec3(threePtMatch[2]);
+      const B = this.parseVec3(threePtMatch[3]);
+      const C = this.parseVec3(threePtMatch[4]);
+
+      if (mode === 'centroid') {
+        const G = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3, (A[2] + B[2] + C[2]) / 3];
+        const res = `G(${G.map((v) => this.fmt(v)).join(', ')})`;
+        return {
+          expression: raw,
+          normalizedExpression: normalized,
+          topic: 'GEOMETRY',
+          result: res,
+          steps: [
+            {
+              titleKm: 'រូបមន្តទីប្រជុំទម្ងន់ត្រីកោណ ABC (§31)',
+              titleEn: 'Apply Triangle Centroid Formula (§31)',
+              detailKm: 'ដោយ GA⃗ + GB⃗ + GC⃗ = 0⃗ យើងបាន G = ((xA+xB+xC)/3, (yA+yB+yC)/3, (zA+zB+zC)/3)។',
+              detailEn: 'Since GA⃗ + GB⃗ + GC⃗ = 0⃗, average the coordinates of A, B, and C.',
+              mathExpression: `ដូចនេះ : ${res}`,
+            },
+          ],
+          graph: null,
+        };
+      }
+
+      // plane3((A),(B),(C)) -> n = AB x AC, plus triangle area §27
+      const ab = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
+      const ac = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+      const nx = ab[1] * ac[2] - ab[2] * ac[1];
+      const ny = ab[2] * ac[0] - ab[0] * ac[2];
+      const nz = ab[0] * ac[1] - ab[1] * ac[0];
+      const mag = Math.hypot(nx, ny, nz);
+      if (mag < 1e-9) {
+        return {
+          expression: raw,
+          normalizedExpression: normalized,
+          topic: 'GEOMETRY',
+          result: 'Collinear points (AB⃗ × AC⃗ = 0⃗)',
+          steps: [
+            {
+              titleKm: 'ពិនិត្យចំណុចរត់ត្រង់ជួរ (§22)',
+              titleEn: 'Collinearity check (§22)',
+              detailKm: 'ដោយ AB⃗ × AC⃗ = (0, 0, 0) នោះចំណុច A, B, C រត់ត្រង់ជួរគ្នា។',
+              detailEn: 'Since AB⃗ × AC⃗ = 0⃗, points A, B, and C are collinear.',
+              mathExpression: 'AB⃗ × AC⃗ = (0, 0, 0)',
+            },
+          ],
+          graph: null,
+        };
+      }
+      const d = -(nx * A[0] + ny * A[1] + nz * A[2]);
+      const eq = this.formatPlaneEquation(nx, ny, nz, d);
+      const area = mag / 2;
+      return {
+        expression: raw,
+        normalizedExpression: normalized,
+        topic: 'GEOMETRY',
+        result: `${eq} (S△ = ${this.fmt(area)})`,
+        steps: [
+          {
+            titleKm: 'រកវ៉ិចទ័រណរម៉ាល់ n⃗ = AB⃗ × AC⃗ (§23)',
+            titleEn: 'Find normal vector n⃗ = AB⃗ × AC⃗ (§23)',
+            detailKm: `AB⃗ = (${ab.map((v) => this.fmt(v)).join(', ')}), AC⃗ = (${ac.map((v) => this.fmt(v)).join(', ')})។`,
+            detailEn: `Compute AB⃗ and AC⃗, then take their cross product.`,
+            mathExpression: `n⃗ = AB⃗ × AC⃗ = (${this.fmt(nx)}, ${this.fmt(ny)}, ${this.fmt(nz)})\nS_△ABC = ½|AB⃗ × AC⃗| = ${this.fmt(area)}`,
+          },
+          {
+            titleKm: 'សរសេរសមីការប្លង់កាត់តាម A, B, C (§24)',
+            titleEn: 'Write plane equation through A, B, C (§24)',
+            detailKm: 'ប្រើរូបមន្ត a(x − xA) + b(y − yA) + c(z − zA) = 0។',
+            detailEn: 'Substitute point A and normal vector n⃗.',
+            mathExpression: `ដូចនេះ : (ABC): ${eq}`,
+          },
+        ],
+        graph: null,
+      };
+    }
+
+    // PDF §28: Tetrahedron volume tetra((A),(B),(C),(D))
+    const tetraMatch = normalized.match(/^tetra\s*\(\s*\(([^)]+)\)\s*,\s*\(([^)]+)\)\s*,\s*\(([^)]+)\)\s*,\s*\(([^)]+)\)\s*\)$/i);
+    if (tetraMatch) {
+      const A = this.parseVec3(tetraMatch[1]);
+      const B = this.parseVec3(tetraMatch[2]);
+      const C = this.parseVec3(tetraMatch[3]);
+      const D = this.parseVec3(tetraMatch[4]);
+      const ab = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
+      const ac = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+      const ad = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
+      const cx = ab[1] * ac[2] - ab[2] * ac[1];
+      const cy = ab[2] * ac[0] - ab[0] * ac[2];
+      const cz = ab[0] * ac[1] - ab[1] * ac[0];
+      const triple = Math.abs(cx * ad[0] + cy * ad[1] + cz * ad[2]);
+      const vol = triple / 6;
+      return {
+        expression: raw,
+        normalizedExpression: normalized,
+        topic: 'GEOMETRY',
+        result: `V_ABCD = ${this.fmt(vol)} (${this.fmt(triple)}/6)`,
+        steps: [
+          {
+            titleKm: 'គណនាវ៉ិចទ័រ AB⃗, AC⃗, AD⃗ និងផលគុណចម្រុះ (§28)',
+            titleEn: 'Compute vectors AB⃗, AC⃗, AD⃗ and scalar triple product (§28)',
+            detailKm: `AB⃗ × AC⃗ = (${this.fmt(cx)}, ${this.fmt(cy)}, ${this.fmt(cz)}) និង |(AB⃗ × AC⃗)·AD⃗| = ${this.fmt(triple)}។`,
+            detailEn: `Cross product AB⃗ × AC⃗ = (${this.fmt(cx)}, ${this.fmt(cy)}, ${this.fmt(cz)}); scalar triple product = ${this.fmt(triple)}.`,
+            mathExpression: `|(AB⃗ × AC⃗)·AD⃗| = ${this.fmt(triple)} (មាឌប្រលេពីប៉ែត)`,
+          },
+          {
+            titleKm: 'គណនាមាឌតេត្រាអែត V = (1/6)|(AB⃗ × AC⃗)·AD⃗| (§28)',
+            titleEn: 'Compute tetrahedron volume V = (1/6)|(AB⃗ × AC⃗)·AD⃗| (§28)',
+            detailKm: `ចែក ${this.fmt(triple)} នឹង 6 យើងបានមាឌតេត្រាអែត V = ${this.fmt(vol)} ឯកតាមាឌ។`,
+            detailEn: `Divide ${this.fmt(triple)} by 6 to obtain V_ABCD = ${this.fmt(vol)} cubic units.`,
+            mathExpression: `ដូចនេះ : V_ABCD = ${this.fmt(triple)} / 6 = ${this.fmt(vol)}`,
+          },
+        ],
+        graph: null,
+      };
     }
 
     // 3D Vector operations: dist((x1,y1,z1),(x2,y2,z2)), dot(...), cross(...), plane(A, n)
@@ -1462,6 +2640,13 @@ export class MathSolverService {
       throw new Error('Each 3D point or vector must have 3 coordinates: (x, y, z).');
     }
     return [parts[0], parts[1], parts[2]];
+  }
+
+  private formatLineEquation(m: number, b: number): string {
+    if (Math.abs(m) < 1e-9) return `y = ${this.fmt(b)}`;
+    const mx = this.formatCoeffX(m);
+    if (Math.abs(b) < 1e-9) return `y = ${mx}`;
+    return b > 0 ? `y = ${mx} + ${this.fmt(b)}` : `y = ${mx} − ${this.fmt(Math.abs(b))}`;
   }
 
   private formatPlaneEquation(a: number, b: number, c: number, d: number): string {
@@ -1804,6 +2989,41 @@ export class MathSolverService {
         return Math.cos(arg);
       case 'tan':
         return Math.tan(arg);
+      case 'cot': {
+        const t = Math.tan(arg);
+        return Math.abs(t) < 1e-12 ? Number.NaN : 1 / t;
+      }
+      case 'sec': {
+        const c = Math.cos(arg);
+        return Math.abs(c) < 1e-12 ? Number.NaN : 1 / c;
+      }
+      case 'csc':
+      case 'cosec': {
+        const s = Math.sin(arg);
+        return Math.abs(s) < 1e-12 ? Number.NaN : 1 / s;
+      }
+      case 'arcsin':
+      case 'asin':
+        return Math.abs(arg) > 1 ? Number.NaN : Math.asin(arg);
+      case 'arccos':
+      case 'acos':
+        return Math.abs(arg) > 1 ? Number.NaN : Math.acos(arg);
+      case 'arctan':
+      case 'atan':
+        return Math.atan(arg);
+      case 'arccot':
+      case 'acot':
+        return Math.PI / 2 - Math.atan(arg);
+      case 'sinh':
+        return Math.sinh(arg);
+      case 'cosh':
+        return Math.cosh(arg);
+      case 'tanh':
+        return Math.tanh(arg);
+      case 'coth': {
+        const th = Math.tanh(arg);
+        return Math.abs(th) < 1e-12 ? Number.NaN : 1 / th;
+      }
       case 'abs':
         return Math.abs(arg);
       case 'log':

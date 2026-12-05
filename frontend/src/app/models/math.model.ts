@@ -55,6 +55,10 @@ export interface MathProblem {
   createdAt: string;
   updatedAt: string;
   graph?: MathGraphData | null;
+  aiPowered?: boolean;
+  chapterSectionKm?: string;
+  chapterSectionEn?: string;
+  formulaUsed?: string;
 }
 
 export interface MathProblemRequest {
@@ -65,6 +69,29 @@ export interface MathProblemRequest {
   steps: MathStep[];
   bookmarked: boolean;
   confidence: number | null;
+}
+
+export interface MathAiAnalyzeResponse {
+  grade12: boolean;
+  scopeMessageKm: string;
+  scopeMessageEn: string;
+  topic: MathTopic;
+  chapterSectionKm: string;
+  chapterSectionEn: string;
+  titleKm: string;
+  titleEn: string;
+  expression: string;
+  formulaUsed: string;
+  result: string;
+  confidence: number;
+  steps: MathStep[];
+}
+
+export interface MathAiStatusResponse {
+  configured: boolean;
+  model: string;
+  grade: number;
+  chapters: number;
 }
 
 export interface SolvedMathResult {

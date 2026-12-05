@@ -23,6 +23,7 @@ export class ScannerPanelComponent implements OnDestroy {
   readonly scanning = signal<boolean>(false);
   readonly cameraActive = signal<boolean>(false);
   readonly cameraError = signal<string | null>(null);
+  readonly aiNotice = signal<string | null>(null);
 
   readonly previewImageUrl = signal<string | null>(null);
   readonly activeSample = signal<SampleMathPhoto | null>(null);
@@ -86,6 +87,7 @@ export class ScannerPanelComponent implements OnDestroy {
 
   captureCameraFrame(): void {
     const video = this.videoElement?.nativeElement;
+    let capturedDataUrl: string | null = null;
     if (video && video.videoWidth > 0) {
       const canvas = document.createElement('canvas');
       canvas.width = video.videoWidth;
@@ -93,13 +95,18 @@ export class ScannerPanelComponent implements OnDestroy {
       const ctx = canvas.getContext('2d');
       if (ctx) {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        this.previewImageUrl.set(canvas.toDataURL('image/png'));
+        capturedDataUrl = canvas.toDataURL('image/png');
+        this.previewImageUrl.set(capturedDataUrl);
       }
     }
     this.stopCamera();
     this.activeTab.set('upload');
     this.activeSample.set(null);
-    this.simulateScan('lim(x->2)(x^2 - 4)/(x - 2)', 'CAMERA', 96);
+    if (capturedDataUrl) {
+      this.analyzePhotoWithAi(capturedDataUrl, 'CAMERA', 'lim(x->2)(x^2 - 4)/(x - 2)');
+    } else {
+      this.simulateScan('lim(x->2)(x^2 - 4)/(x - 2)', 'CAMERA', 96);
+    }
   }
 
   onDragOver(event: DragEvent): void {
@@ -132,6 +139,7 @@ export class ScannerPanelComponent implements OnDestroy {
 
   selectSamplePhoto(sample: SampleMathPhoto): void {
     this.stopCamera();
+    this.aiNotice.set(null);
     this.activeTab.set('upload');
     this.previewImageUrl.set(null);
     this.activeSample.set(sample);
@@ -141,7 +149,30 @@ export class ScannerPanelComponent implements OnDestroy {
   solveDetected(): void {
     const expr = this.detectedExpression().trim();
     if (!expr) return;
+    this.aiNotice.set(null);
     this.history.solveAndSave(expr, this.detectedSource(), this.detectedConfidence()).subscribe();
+  }
+
+  solveDetectedWithAi(): void {
+    const imgUrl = this.previewImageUrl();
+    const expr = this.detectedExpression().trim();
+    if (!imgUrl && !expr) return;
+    this.aiNotice.set(null);
+
+    if (imgUrl) {
+      const source = this.detectedSource() === 'CAMERA' ? 'CAMERA' : 'UPLOAD';
+      this.analyzePhotoWithAi(imgUrl, source, expr);
+      return;
+    }
+
+    this.scanning.set(true);
+    this.history.solveWithAiText(expr, this.detectedSource(), this.i18n.lang()).subscribe((result) => {
+      this.scanning.set(false);
+      if (result) {
+        this.detectedExpression.set(result.expression);
+        this.detectedConfidence.set(result.confidence ?? 96);
+      }
+    });
   }
 
   clearPreview(): void {
@@ -149,6 +180,7 @@ export class ScannerPanelComponent implements OnDestroy {
     this.activeSample.set(null);
     this.detectedExpression.set('');
     this.detectedConfidence.set(null);
+    this.aiNotice.set(null);
     this.scanning.set(false);
   }
 
@@ -156,11 +188,41 @@ export class ScannerPanelComponent implements OnDestroy {
     const reader = new FileReader();
     reader.onload = () => {
       this.activeSample.set(null);
-      this.previewImageUrl.set(String(reader.result));
+      const dataUrl = String(reader.result);
+      this.previewImageUrl.set(dataUrl);
       const inferred = this.inferExpressionFromFilename(file.name);
-      this.simulateScan(inferred, 'UPLOAD', 95, false);
+      this.analyzePhotoWithAi(dataUrl, 'UPLOAD', inferred);
     };
     reader.readAsDataURL(file);
+  }
+
+  private analyzePhotoWithAi(
+    dataUrl: string,
+    source: 'CAMERA' | 'UPLOAD',
+    fallbackExpression: string,
+  ): void {
+    this.aiNotice.set(null);
+    this.scanning.set(true);
+    this.detectedSource.set(source);
+
+    this.history.solveWithAiImage(dataUrl, source, this.i18n.lang()).subscribe((saved) => {
+      this.scanning.set(false);
+      if (saved) {
+        this.detectedExpression.set(saved.expression);
+        this.detectedConfidence.set(saved.confidence ?? 96);
+      } else if (!this.history.isOutOfGrade12Scope()) {
+        // Keep detected input editable for instant offline fallback if AI is not configured
+        if (!this.detectedExpression().trim() && fallbackExpression) {
+          this.detectedExpression.set(fallbackExpression);
+          this.detectedConfidence.set(95);
+        }
+        this.aiNotice.set(
+          this.i18n.lang() === 'km'
+            ? 'AI Vision មិនទាន់អាចប្រើបានទេ (ត្រូវការ GEMINI_API_KEY ក្នុង .env.local) — អ្នកអាចវាយ/កែសមីការខាងក្រោម ហើយចុច «ដោះស្រាយឥឡូវនេះ» បានភ្លាមៗ។'
+            : 'AI Vision is currently unavailable (requires GEMINI_API_KEY in .env.local) — you can still type or edit the equation below and solve offline.',
+        );
+      }
+    });
   }
 
   private inferExpressionFromFilename(name: string): string {
@@ -193,7 +255,6 @@ export class ScannerPanelComponent implements OnDestroy {
       if (autoSolve) {
         this.history.solveAndSave(expression, source, confidence).subscribe();
       }
-    }, 550);
+    }, 450);
   }
 }
-

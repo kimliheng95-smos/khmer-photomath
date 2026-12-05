@@ -1,0 +1,539 @@
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+  <!-- Left: Interactive Complete Grade 12 Formula Book -->
+  <div class="space-y-5 lg:col-span-7">
+    <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+      <div class="border-b border-slate-200/80 px-5 py-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">
+              {{ i18n.lang() === 'km' ? 'សៀវភៅរូបមន្តគណិតវិទ្យាថ្នាក់ទី១២ ពេញលេញ (បាក់ឌុប)' : 'Complete Grade 12 Math Formula Book (BacII)' }}
+            </h2>
+            <p class="mt-0.5 text-xs text-slate-500">
+              {{
+                i18n.lang() === 'km'
+                  ? 'គ្របដណ្តប់គ្រប់ជំពូកទាំងអស់នៃសៀវភៅរូបមន្តថ្នាក់ទី១២ — ចុច «សាក» ឬ «✦ AI» ដើម្បីមើលជំហានដោះស្រាយភ្លាមៗ'
+                  : 'Covers every chapter from the official Grade 12 formula guide — click Try or ✦ AI to run a live step-by-step solution'
+              }}
+            </p>
+          </div>
+          <span class="rounded-full bg-gold-100 px-2.5 py-0.5 text-[11px] font-bold text-gold-700 ring-1 ring-gold-300/70">
+            {{ i18n.lang() === 'km' ? '៨ ផ្នែក • ថ្នាក់ទី១២' : '8 Chapters • Grade 12' }}
+          </span>
+        </div>
+
+        <!-- 8 Chapter Tabs -->
+        <div class="mt-3.5 flex flex-wrap gap-1.5">
+          @for (tab of tabs; track tab.id) {
+            <button
+              type="button"
+              (click)="section.set(tab.id)"
+              [class]="
+                section() === tab.id
+                  ? 'rounded-xl bg-angkor-800 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition'
+                  : 'rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-200 hover:text-slate-900'
+              "
+            >
+              {{ i18n.lang() === 'km' ? tab.labelKm : tab.labelEn }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="p-5 space-y-6">
+        <!-- TAB 1: LIMITS -->
+        @if (section() === 'limits') {
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              I. Exponential (អិចស្ប៉ូណង់ស្យែល) — 1–14
+            </h3>
+            <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              @for (item of expLimits; track item.no) {
+                <button
+                  type="button"
+                  (click)="tryFormula('exp-' + item.no, item.tryExpr!)"
+                  [class]="
+                    activeFormulaKey() === 'exp-' + item.no
+                      ? 'flex items-center justify-between gap-2 rounded-xl border-2 border-angkor-700 bg-angkor-50/70 px-3 py-2.5 text-left transition'
+                      : 'flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-left transition hover:border-gold-400 hover:bg-gold-50/40'
+                  "
+                >
+                  <div class="min-w-0">
+                    <span class="mr-1.5 text-[11px] font-bold text-gold-700">{{ i18n.formatDigits(item.no) }})</span>
+                    <span class="font-math text-xs font-semibold text-slate-900">{{ i18n.formatDigits(item.formula) }}</span>
+                  </div>
+                  <span class="shrink-0 rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-angkor-700 ring-1 ring-slate-200">
+                    {{ i18n.lang() === 'km' ? 'សាក' : 'Try' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              II. Logarithm (លោការីតនេពែ) — 1–11
+            </h3>
+            <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              @for (item of logLimits; track item.no) {
+                <button
+                  type="button"
+                  (click)="tryFormula('log-' + item.no, item.tryExpr!)"
+                  [class]="
+                    activeFormulaKey() === 'log-' + item.no
+                      ? 'flex items-center justify-between gap-2 rounded-xl border-2 border-angkor-700 bg-angkor-50/70 px-3 py-2.5 text-left transition'
+                      : 'flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-left transition hover:border-gold-400 hover:bg-gold-50/40'
+                  "
+                >
+                  <div class="min-w-0">
+                    <span class="mr-1.5 text-[11px] font-bold text-gold-700">{{ i18n.formatDigits(item.no) }})</span>
+                    <span class="font-math text-xs font-semibold text-slate-900">{{ i18n.formatDigits(item.formula) }}</span>
+                  </div>
+                  <span class="shrink-0 rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-angkor-700 ring-1 ring-slate-200">
+                    {{ i18n.lang() === 'km' ? 'សាក' : 'Try' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              III. Trigonometry & L'Hôpital (ត្រីកោណមាត្រ និងឡូពីតាល់)
+            </h3>
+            <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              @for (item of trigLimits; track item.no) {
+                <button
+                  type="button"
+                  (click)="item.tryExpr ? tryFormula('trig-' + item.no, item.tryExpr) : tryAiFormula('trig-' + item.no, item.aiPrompt!)"
+                  [class]="
+                    activeFormulaKey() === 'trig-' + item.no
+                      ? 'flex items-center justify-between gap-2 rounded-xl border-2 border-angkor-700 bg-angkor-50/70 px-3 py-2.5 text-left transition'
+                      : 'flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-left transition hover:border-gold-400 hover:bg-gold-50/40'
+                  "
+                >
+                  <div class="min-w-0">
+                    <span class="mr-1.5 text-[11px] font-bold text-gold-700">{{ i18n.formatDigits(item.no) }})</span>
+                    <span class="font-math text-xs font-semibold text-slate-900">{{ i18n.formatDigits(item.formula) }}</span>
+                  </div>
+                  <span
+                    [class]="
+                      item.aiPrompt
+                        ? 'shrink-0 rounded-md bg-gold-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 ring-1 ring-gold-300'
+                        : 'shrink-0 rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-angkor-700 ring-1 ring-slate-200'
+                    "
+                  >
+                    {{ item.aiPrompt ? '✦ AI' : i18n.lang() === 'km' ? 'សាក' : 'Try' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-gold-200 bg-gold-50/60 p-4 space-y-3">
+            <div>
+              <p class="text-xs font-bold text-angkor-950">
+                {{ i18n.lang() === 'km' ? 'លីមីតរាងមិនកំណត់ទាំង ៧ (និងមិនមែនរាងមិនកំណត់៖ 0^∞ = 0, (+∞)(−∞) = −∞)' : '7 Indeterminate Forms (Note: 0^∞ = 0 and (+∞)(−∞) = −∞ are determinate)' }}
+              </p>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                @for (form of indeterminateForms; track form) {
+                  <span class="font-math rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-angkor-900 ring-1 ring-gold-300">
+                    {{ form }}
+                  </span>
+                }
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gold-200/80 pt-3">
+              <div>
+                <p class="text-xs font-bold text-gold-700">
+                  {{ i18n.lang() === 'km' ? 'គំរូអនុវត្តពិសេស (បាក់ឌុប)' : 'Classic Worked Example' }}
+                </p>
+                <p class="font-math mt-0.5 text-sm font-bold text-slate-900">
+                  I = lim(x→0) (2ˣ − 3ˣ) / (4ˣ − 5ˣ) = (ln 2 − ln 3) / (ln 4 − ln 5)
+                </p>
+              </div>
+              <button
+                type="button"
+                (click)="tryFormula('worked-1', 'lim(x->0)(2^x - 3^x)/(4^x - 5^x)')"
+                class="rounded-xl bg-angkor-800 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-angkor-900"
+              >
+                {{ i18n.lang() === 'km' ? 'ដោះស្រាយគំរូនេះ' : 'Solve Worked Example' }}
+              </button>
+            </div>
+          </div>
+        }
+
+        <!-- TAB 2: DERIVATIVES -->
+        @if (section() === 'derivatives') {
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              {{ i18n.lang() === 'km' ? 'រូបមន្តដេរីវេមូលដ្ឋាន និងអនុគមន៍បណ្តាក់ (១–៣១)' : 'Core & Chain Derivative Rules (1–31)' }}
+            </h3>
+            <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              @for (item of derivativeRules; track item.no) {
+                <button
+                  type="button"
+                  (click)="tryFormula('deriv-' + item.no, item.tryExpr!)"
+                  [class]="
+                    activeFormulaKey() === 'deriv-' + item.no
+                      ? 'flex items-center justify-between gap-2 rounded-xl border-2 border-angkor-700 bg-angkor-50/70 px-3 py-2.5 text-left transition'
+                      : 'flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-left transition hover:border-gold-400 hover:bg-gold-50/40'
+                  "
+                >
+                  <div class="min-w-0">
+                    <span class="mr-1.5 text-[11px] font-bold text-gold-700">{{ i18n.formatDigits(item.no) }})</span>
+                    <span class="font-math text-xs font-semibold text-slate-900">{{ i18n.formatDigits(item.formula) }}</span>
+                  </div>
+                  <span class="shrink-0 rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-angkor-700 ring-1 ring-slate-200">
+                    {{ i18n.lang() === 'km' ? 'សាក' : 'Try' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              {{ i18n.lang() === 'km' ? 'ត្រីកោណមាត្រច្រាស, អ៊ីពែបូលីក និង xˣ (ទំព័រ 49–53)' : 'Inverse Trig, Hyperbolic & Logarithmic Differentiation (pp. 49–53)' }}
+            </h3>
+            <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              @for (item of extendedDerivativeRules; track item.no) {
+                <button
+                  type="button"
+                  (click)="tryFormula('deriv-' + item.no, item.tryExpr!)"
+                  [class]="
+                    activeFormulaKey() === 'deriv-' + item.no
+                      ? 'flex items-center justify-between gap-2 rounded-xl border-2 border-angkor-700 bg-angkor-50/70 px-3 py-2.5 text-left transition'
+                      : 'flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-left transition hover:border-gold-400 hover:bg-gold-50/40'
+                  "
+                >
+                  <div class="min-w-0">
+                    <span class="mr-1.5 text-[11px] font-bold text-gold-700">{{ i18n.formatDigits(item.no) }})</span>
+                    <span class="font-math text-xs font-semibold text-slate-900">{{ i18n.formatDigits(item.formula) }}</span>
+                  </div>
+                  <span class="shrink-0 rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-angkor-700 ring-1 ring-slate-200">
+                    {{ i18n.lang() === 'km' ? 'សាក' : 'Try' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- TAB 3: INTEGRALS -->
+        @if (section() === 'integrals') {
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              {{ i18n.lang() === 'km' ? 'តារាងរូបមន្តអាំងតេក្រាលសំខាន់ៗ (ទំព័រ 54–63)' : 'Standard Grade 12 Integral Formulas (pp. 54–63)' }}
+            </h3>
+            <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              @for (item of integralBasicRules; track item.no) {
+                <button
+                  type="button"
+                  (click)="tryFormula('int-' + item.no, item.tryExpr!)"
+                  [class]="
+                    activeFormulaKey() === 'int-' + item.no
+                      ? 'flex items-center justify-between gap-2 rounded-xl border-2 border-angkor-700 bg-angkor-50/70 px-3 py-2.5 text-left transition'
+                      : 'flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-left transition hover:border-gold-400 hover:bg-gold-50/40'
+                  "
+                >
+                  <div class="min-w-0">
+                    <span class="mr-1.5 text-[11px] font-bold text-gold-700">{{ i18n.formatDigits(item.no) }})</span>
+                    <span class="font-math text-xs font-semibold text-slate-900">{{ i18n.formatDigits(item.formula) }}</span>
+                  </div>
+                  <span class="shrink-0 rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-angkor-700 ring-1 ring-slate-200">
+                    {{ i18n.lang() === 'km' ? 'សាក' : 'Try' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              {{ i18n.lang() === 'km' ? 'វិធីសាស្ត្រគណនាអាំងតេក្រាល (ប្តូរអថេរ • ដោយផ្នែក • ប្រភាគដោយផ្នែក)' : 'Integration Methods (Substitution • By Parts • Partial Fractions)' }}
+            </h3>
+            <div class="mt-2.5 space-y-2">
+              @for (item of integralMethodCards; track item.no) {
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3">
+                  <div class="min-w-0 flex-1">
+                    <p class="font-math text-xs font-bold text-angkor-950">{{ item.formula }}</p>
+                    <p class="mt-1 text-[11px] text-slate-600">
+                      {{ i18n.lang() === 'km' ? item.noteKm : item.noteEn }}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="tryAiFormula('intm-' + item.no, item.aiPrompt!)"
+                    class="shrink-0 rounded-lg bg-gold-400 px-3 py-1.5 text-[11px] font-bold text-angkor-950 shadow-2xs hover:bg-gold-300"
+                  >
+                    ✦ {{ i18n.lang() === 'km' ? 'AI គំរូ' : 'AI Demo' }}
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- TAB 4: DIFFERENTIAL EQUATIONS -->
+        @if (section() === 'diffEq') {
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              {{ i18n.lang() === 'km' ? 'សមីការឌីផេរ៉ង់ស្យែលលំដាប់ទី១ និងទី២ (§1–§8)' : '1st & 2nd-Order Differential Equations (§1–§8)' }}
+            </h3>
+            <div class="mt-2.5 space-y-2">
+              @for (item of diffEqRules; track item.no) {
+                <button
+                  type="button"
+                  (click)="item.tryExpr ? tryFormula('de-' + item.no, item.tryExpr) : tryAiFormula('de-' + item.no, item.aiPrompt!)"
+                  [class]="
+                    activeFormulaKey() === 'de-' + item.no
+                      ? 'flex w-full items-center justify-between gap-3 rounded-xl border-2 border-angkor-700 bg-angkor-50/70 px-3.5 py-2.5 text-left transition'
+                      : 'flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-left transition hover:border-gold-400 hover:bg-gold-50/40'
+                  "
+                >
+                  <div class="min-w-0">
+                    <div>
+                      <span class="mr-1.5 rounded bg-angkor-100 px-1.5 py-0.5 text-[10px] font-bold text-angkor-800">{{ item.no }}</span>
+                      <span class="font-math text-xs font-bold text-slate-900">{{ item.formula }}</span>
+                    </div>
+                    <p class="mt-1 text-[11px] text-slate-500">
+                      {{ i18n.lang() === 'km' ? item.noteKm : item.noteEn }}
+                    </p>
+                  </div>
+                  <span
+                    [class]="
+                      item.aiPrompt
+                        ? 'shrink-0 rounded-md bg-gold-100 px-2.5 py-1 text-[10px] font-bold text-amber-900 ring-1 ring-gold-300'
+                        : 'shrink-0 rounded-md bg-white px-2.5 py-1 text-[10px] font-bold text-angkor-700 ring-1 ring-slate-200'
+                    "
+                  >
+                    {{ item.aiPrompt ? '✦ AI' : i18n.lang() === 'km' ? 'សាក' : 'Try' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- §8 Undetermined Coefficients Table -->
+          <div class="rounded-xl border border-angkor-200/80 bg-angkor-50/40 p-4">
+            <h4 class="text-xs font-bold text-angkor-950">
+              {{ i18n.lang() === 'km' ? 'តារាងជ្រើសរើសចម្លើយពិសេស y_p(x) (§8 — សមីការមិនអូម៉ូសែន)' : '§8 Undetermined Coefficients Table for Particular Solution y_p(x)' }}
+            </h4>
+            <div class="mt-2.5 overflow-x-auto">
+              <table class="w-full border-collapse text-left text-[11px]">
+                <thead>
+                  <tr class="border-b border-angkor-200 text-angkor-900">
+                    <th class="py-1.5 pr-2 font-bold">p(x)</th>
+                    <th class="py-1.5 pr-2 font-bold">{{ i18n.lang() === 'km' ? 'មិនមែនឫស (E)' : 'Non-root' }}</th>
+                    <th class="py-1.5 pr-2 font-bold">{{ i18n.lang() === 'km' ? 'ឫសទោល (Δ≠0)' : 'Simple root' }}</th>
+                    <th class="py-1.5 font-bold">{{ i18n.lang() === 'km' ? 'ឫសឌុប (Δ=0)' : 'Double root' }}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-angkor-100 font-math text-slate-800">
+                  @for (row of ypTable; track row.px) {
+                    <tr>
+                      <td class="py-2 pr-2 font-bold text-angkor-900">{{ row.px }}</td>
+                      <td class="py-2 pr-2">{{ row.case1 }}</td>
+                      <td class="py-2 pr-2">{{ row.case2 }}</td>
+                      <td class="py-2">{{ row.case3 }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+        <!-- TAB 5: FUNCTION STUDY -->
+        @if (section() === 'functions') {
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              {{ i18n.lang() === 'km' ? 'លក្ខណៈសំខាន់ៗនៃអនុគមន៍ (§31–§34)' : 'Core Function Properties (§31–§34)' }}
+            </h3>
+            <div class="mt-2.5 space-y-2">
+              @for (item of functionStudyRules; track item.no) {
+                <button
+                  type="button"
+                  (click)="item.tryExpr ? tryFormula('fn-' + item.no, item.tryExpr) : tryAiFormula('fn-' + item.no, item.aiPrompt!)"
+                  [class]="
+                    activeFormulaKey() === 'fn-' + item.no
+                      ? 'flex w-full items-center justify-between gap-3 rounded-xl border-2 border-angkor-700 bg-angkor-50/70 px-3.5 py-2.5 text-left transition'
+                      : 'flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-left transition hover:border-gold-400 hover:bg-gold-50/40'
+                  "
+                >
+                  <div class="min-w-0">
+                    <div>
+                      <span class="mr-1.5 rounded bg-angkor-100 px-1.5 py-0.5 text-[10px] font-bold text-angkor-800">{{ item.no }}</span>
+                      <span class="font-math text-xs font-bold text-slate-900">{{ item.formula }}</span>
+                    </div>
+                    <p class="mt-1 text-[11px] text-slate-500">
+                      {{ i18n.lang() === 'km' ? item.noteKm : item.noteEn }}
+                    </p>
+                  </div>
+                  <span
+                    [class]="
+                      item.aiPrompt
+                        ? 'shrink-0 rounded-md bg-gold-100 px-2.5 py-1 text-[10px] font-bold text-amber-900 ring-1 ring-gold-300'
+                        : 'shrink-0 rounded-md bg-white px-2.5 py-1 text-[10px] font-bold text-angkor-700 ring-1 ring-slate-200'
+                    "
+                  >
+                    {{ item.aiPrompt ? '✦ AI' : i18n.lang() === 'km' ? 'សាក' : 'Try' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- §35 BacII Function Study Plan -->
+          <div class="rounded-xl border border-gold-200 bg-gold-50/60 p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-xs font-bold text-angkor-950">
+                {{ i18n.lang() === 'km' ? '§35 ប្លង់សិក្សាអនុគមន៍ស្តង់ដារបាក់ឌុប (៤ ជំហាន)' : '§35 Official BacII Function Study Plan (4 Stages)' }}
+              </h4>
+              <button
+                type="button"
+                (click)="tryAiFormula('fn-plan', 'សិក្សាអថេរភាព និងសង់ក្រាហ្វអនុគមន៍ f(x) = (x^2 - 3x + 3)/(x - 1) តាមប្លង់សិក្សាអនុគមន៍ §35')"
+                class="rounded-lg bg-angkor-800 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-angkor-900"
+              >
+                ✦ {{ i18n.lang() === 'km' ? 'AI សិក្សាពេញលេញ' : 'Full AI Study' }}
+              </button>
+            </div>
+            <ol class="space-y-2">
+              @for (st of studyPlanSteps; track st.stage) {
+                <li class="flex items-start gap-2.5 rounded-lg bg-white/90 px-3 py-2 text-xs text-slate-700 ring-1 ring-gold-200/70">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-angkor-800 text-[10px] font-bold text-gold-300">
+                    {{ st.stage }}
+                  </span>
+                  <span>{{ i18n.lang() === 'km' ? st.km : st.en }}</span>
+                </li>
+              }
+            </ol>
+          </div>
+        }
+
+        <!-- TAB 6: CONICS -->
+        @if (section() === 'conics') {
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              {{ i18n.lang() === 'km' ? 'កោនិក៖ ប៉ារ៉ាបូល • អេលីប • អ៊ីពែបូល (ទំព័រ 8–12)' : 'Conics: Parabola • Ellipse • Hyperbola (pp. 8–12)' }}
+            </h3>
+            <div class="mt-2.5 space-y-2">
+              @for (item of conicRules; track item.no) {
+                <button
+                  type="button"
+                  (click)="tryFormula('conic-' + item.no, item.tryExpr!)"
+                  [class]="
+                    activeFormulaKey() === 'conic-' + item.no
+                      ? 'flex w-full items-center justify-between gap-3 rounded-xl border-2 border-angkor-700 bg-angkor-50/70 px-3.5 py-2.5 text-left transition'
+                      : 'flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-left transition hover:border-gold-400 hover:bg-gold-50/40'
+                  "
+                >
+                  <div class="min-w-0">
+                    <div>
+                      <span class="mr-1.5 rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-bold text-teal-900">{{ item.no }}</span>
+                      <span class="font-math text-xs font-bold text-slate-900">{{ item.formula }}</span>
+                    </div>
+                    <p class="mt-1 text-[11px] text-slate-500">
+                      {{ i18n.lang() === 'km' ? item.noteKm : item.noteEn }}
+                    </p>
+                  </div>
+                  <span class="shrink-0 rounded-md bg-white px-2.5 py-1 text-[10px] font-bold text-angkor-700 ring-1 ring-slate-200">
+                    {{ i18n.lang() === 'km' ? 'សាក' : 'Try' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- TAB 7: 3D SPACE GEOMETRY -->
+        @if (section() === 'space3d') {
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              {{ i18n.lang() === 'km' ? 'ធរណីមាត្រក្នុងលំហ (§13–§36 • ទំព័រ 13–27)' : '3D Space Geometry (§13–§36 • pp. 13–27)' }}
+            </h3>
+            <div class="mt-2.5 space-y-2">
+              @for (item of space3dRules; track item.no) {
+                <button
+                  type="button"
+                  (click)="item.tryExpr ? tryFormula('g3d-' + item.no, item.tryExpr) : tryAiFormula('g3d-' + item.no, item.aiPrompt!)"
+                  [class]="
+                    activeFormulaKey() === 'g3d-' + item.no
+                      ? 'flex w-full items-center justify-between gap-3 rounded-xl border-2 border-angkor-700 bg-angkor-50/70 px-3.5 py-2.5 text-left transition'
+                      : 'flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-left transition hover:border-gold-400 hover:bg-gold-50/40'
+                  "
+                >
+                  <div class="min-w-0">
+                    <div>
+                      <span class="mr-1.5 rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-bold text-teal-900">{{ item.no }}</span>
+                      <span class="font-math text-xs font-bold text-slate-900">{{ item.formula }}</span>
+                    </div>
+                    <p class="mt-1 text-[11px] text-slate-500">
+                      {{ i18n.lang() === 'km' ? item.noteKm : item.noteEn }}
+                    </p>
+                  </div>
+                  <span
+                    [class]="
+                      item.aiPrompt
+                        ? 'shrink-0 rounded-md bg-gold-100 px-2.5 py-1 text-[10px] font-bold text-amber-900 ring-1 ring-gold-300'
+                        : 'shrink-0 rounded-md bg-white px-2.5 py-1 text-[10px] font-bold text-angkor-700 ring-1 ring-slate-200'
+                    "
+                  >
+                    {{ item.aiPrompt ? '✦ AI' : i18n.lang() === 'km' ? 'សាក' : 'Try' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- TAB 8: PROBABILITY -->
+        @if (section() === 'probability') {
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-angkor-800">
+              {{ i18n.lang() === 'km' ? 'ប្រូបាប៊ីលីតេ (§1–§12 • ទំព័រ 28–43)' : 'Probability (§1–§12 • pp. 28–43)' }}
+            </h3>
+            <div class="mt-2.5 space-y-2">
+              @for (item of probabilityRules; track item.no) {
+                <button
+                  type="button"
+                  (click)="item.tryExpr ? tryFormula('prob-' + item.no, item.tryExpr) : tryAiFormula('prob-' + item.no, item.aiPrompt!)"
+                  [class]="
+                    activeFormulaKey() === 'prob-' + item.no
+                      ? 'flex w-full items-center justify-between gap-3 rounded-xl border-2 border-angkor-700 bg-angkor-50/70 px-3.5 py-2.5 text-left transition'
+                      : 'flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-left transition hover:border-gold-400 hover:bg-gold-50/40'
+                  "
+                >
+                  <div class="min-w-0">
+                    <div>
+                      <span class="mr-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-900">{{ item.no }}</span>
+                      <span class="font-math text-xs font-bold text-slate-900">{{ item.formula }}</span>
+                    </div>
+                    <p class="mt-1 text-[11px] text-slate-500">
+                      {{ i18n.lang() === 'km' ? item.noteKm : item.noteEn }}
+                    </p>
+                  </div>
+                  <span
+                    [class]="
+                      item.aiPrompt
+                        ? 'shrink-0 rounded-md bg-gold-100 px-2.5 py-1 text-[10px] font-bold text-amber-900 ring-1 ring-gold-300'
+                        : 'shrink-0 rounded-md bg-white px-2.5 py-1 text-[10px] font-bold text-angkor-700 ring-1 ring-slate-200'
+                    "
+                  >
+                    {{ item.aiPrompt ? '✦ AI' : i18n.lang() === 'km' ? 'សាក' : 'Try' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Live Step-by-Step Solution Viewer -->
+  <div class="lg:col-span-5">
+    <app-solution-viewer />
+  </div>
+</div>

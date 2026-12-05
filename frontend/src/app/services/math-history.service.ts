@@ -1,13 +1,16 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { catchError, Observable, of, tap } from 'rxjs';
+import { catchError, map, Observable, of, switchMap, tap } from 'rxjs';
 import {
   GRADE12_TOPICS,
   InputSource,
+  MathAiAnalyzeResponse,
   MathProblem,
   MathProblemRequest,
+  MathStep,
   MathTopic,
 } from '../models/math.model';
+import { MathAiService } from './math-ai.service';
 import { Grade12ScopeError, MathSolverService } from './math-solver.service';
 
 const STORAGE_KEY = 'kpm_grade12_history_v2';
@@ -127,15 +130,20 @@ const FALLBACK_SEED: MathProblem[] = [
 export class MathHistoryService {
   private readonly http = inject(HttpClient);
   private readonly solver = inject(MathSolverService);
+  private readonly ai = inject(MathAiService);
   private readonly apiUrl = '/api/math/problems';
 
   readonly problems = signal<MathProblem[]>([]);
   readonly selectedProblem = signal<MathProblem | null>(null);
   readonly loading = signal<boolean>(false);
   readonly saving = signal<boolean>(false);
+  readonly aiLoading = signal<boolean>(false);
+  readonly aiConfigured = signal<boolean | null>(null);
   readonly backendOnline = signal<boolean>(false);
   readonly solveError = signal<string | null>(null);
   readonly isOutOfGrade12Scope = signal<boolean>(false);
+  readonly scopeCustomMessageKm = signal<string | null>(null);
+  readonly scopeCustomMessageEn = signal<string | null>(null);
 
   readonly totalCount = computed(() => this.problems().length);
   readonly bookmarkedCount = computed(() => this.problems().filter((p) => p.bookmarked).length);
@@ -176,6 +184,17 @@ export class MathHistoryService {
       });
   }
 
+  checkAiStatus(): void {
+    this.ai
+      .getStatus()
+      .pipe(catchError(() => of(null)))
+      .subscribe((status) => {
+        if (status) {
+          this.aiConfigured.set(status.configured);
+        }
+      });
+  }
+
   solveAndSave(
     expression: string,
     inputSource: InputSource,
@@ -183,6 +202,8 @@ export class MathHistoryService {
   ): Observable<MathProblem | null> {
     this.solveError.set(null);
     this.isOutOfGrade12Scope.set(false);
+    this.scopeCustomMessageKm.set(null);
+    this.scopeCustomMessageEn.set(null);
 
     let solved;
     try {
@@ -230,6 +251,136 @@ export class MathHistoryService {
         return of(localProblem);
       }),
     );
+  }
+
+  solveWithAiImage(
+    imageBase64: string,
+    inputSource: 'CAMERA' | 'UPLOAD',
+    language: 'km' | 'en',
+    hintExpression?: string,
+  ): Observable<MathProblem | null> {
+    this.solveError.set(null);
+    this.isOutOfGrade12Scope.set(false);
+    this.scopeCustomMessageKm.set(null);
+    this.scopeCustomMessageEn.set(null);
+    this.aiLoading.set(true);
+
+    return this.ai.analyzeImage(imageBase64, language, hintExpression).pipe(
+      switchMap((res) => this.handleAiResponse(res, inputSource, hintExpression ?? '')),
+      catchError((err) => this.handleAiError(err, language)),
+    );
+  }
+
+  solveWithAiText(
+    expression: string,
+    inputSource: InputSource,
+    language: 'km' | 'en',
+  ): Observable<MathProblem | null> {
+    const trimmed = expression.trim();
+    if (!trimmed) {
+      return of(null);
+    }
+    this.solveError.set(null);
+    this.isOutOfGrade12Scope.set(false);
+    this.scopeCustomMessageKm.set(null);
+    this.scopeCustomMessageEn.set(null);
+    this.aiLoading.set(true);
+
+    return this.ai.analyzeExpression(trimmed, language).pipe(
+      switchMap((res) => this.handleAiResponse(res, inputSource, trimmed)),
+      catchError((err) => this.handleAiError(err, language)),
+    );
+  }
+
+  private handleAiResponse(
+    res: MathAiAnalyzeResponse,
+    inputSource: InputSource,
+    fallbackExpr: string,
+  ): Observable<MathProblem | null> {
+    this.aiLoading.set(false);
+    this.aiConfigured.set(true);
+
+    if (!res.grade12) {
+      this.isOutOfGrade12Scope.set(true);
+      this.scopeCustomMessageKm.set(res.scopeMessageKm || null);
+      this.scopeCustomMessageEn.set(res.scopeMessageEn || null);
+      return of(null);
+    }
+
+    const topic: MathTopic = GRADE12_TOPICS.includes(res.topic) ? res.topic : 'LIMIT';
+    const fullExpression = (res.expression || fallbackExpr || res.titleEn || 'Grade 12 Math').trim();
+    const fullResult = (res.result || '').trim() || '—';
+    const fullSteps: MathStep[] = Array.isArray(res.steps) ? res.steps : [];
+    const graph = this.solver.tryBuildGraph(fullExpression);
+
+    // Keep DB payload safely within PostgreSQL varchar limits while keeping full rich text in UI
+    const dbRequest: MathProblemRequest = {
+      expression: this.truncate(fullExpression, 490),
+      inputSource,
+      topic,
+      result: this.truncate(fullResult, 490),
+      steps: fullSteps.map((s) => ({
+        titleKm: this.truncate(s.titleKm || 'ជំហានដោះស្រាយ', 240),
+        titleEn: this.truncate(s.titleEn || 'Solution step', 240),
+        detailKm: this.truncate(s.detailKm || '', 990),
+        detailEn: this.truncate(s.detailEn || '', 990),
+        mathExpression: this.truncate(s.mathExpression || '', 490),
+      })),
+      bookmarked: false,
+      confidence: Math.max(0, Math.min(100, res.confidence || 96)),
+    };
+
+    const decorate = (base: MathProblem): MathProblem => ({
+      ...base,
+      expression: fullExpression,
+      result: fullResult,
+      steps: fullSteps.length > 0 ? fullSteps : base.steps,
+      graph,
+      aiPowered: true,
+      chapterSectionKm: res.chapterSectionKm || undefined,
+      chapterSectionEn: res.chapterSectionEn || undefined,
+      formulaUsed: res.formulaUsed || undefined,
+    });
+
+    this.saving.set(true);
+    return this.http.post<MathProblem>(this.apiUrl, dbRequest).pipe(
+      map((saved) => {
+        this.backendOnline.set(true);
+        const rich = decorate(saved);
+        this.problems.update((list) => [rich, ...list]);
+        this.selectedProblem.set(rich);
+        this.saving.set(false);
+        return rich;
+      }),
+      catchError(() => {
+        this.backendOnline.set(false);
+        const local = decorate(this.saveLocally(dbRequest, graph));
+        this.selectedProblem.set(local);
+        this.saving.set(false);
+        return of(local);
+      }),
+    );
+  }
+
+  private handleAiError(err: unknown, language: 'km' | 'en'): Observable<null> {
+    this.aiLoading.set(false);
+    this.saving.set(false);
+    const httpErr = err as { status?: number; error?: { message?: string } };
+    if (httpErr?.status === 503) {
+      this.aiConfigured.set(false);
+    }
+    const backendMsg = httpErr?.error?.message;
+    const fallback =
+      language === 'km'
+        ? 'មិនអាចភ្ជាប់ទៅ AI Math បានទេ។ សូមពិនិត្យថា Backend កំពុងដំណើរការ និងបានដាក់ GEMINI_API_KEY ក្នុង .env.local (អ្នកនៅតែអាចប្រើការដោះស្រាយផ្ទាល់ក្នុងកម្មវិធីបាន)។'
+        : 'Could not reach Grade 12 Math AI. Ensure the backend is running and GEMINI_API_KEY is set in .env.local (instant offline solving still works).';
+    this.solveError.set(backendMsg || fallback);
+    return of(null);
+  }
+
+  private truncate(text: string, maxLen: number): string {
+    if (!text || text.length <= maxLen) return text;
+    return `${text.slice(0, maxLen - 1)}…`;
   }
 
   private saveLocally(

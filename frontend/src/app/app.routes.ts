@@ -27,5 +27,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/saved-page.component').then((m) => m.SavedPageComponent),
   },
+  {
+    path: 'formulas',
+    loadComponent: () =>
+      import('./pages/formulas-page.component').then((m) => m.FormulasPageComponent),
+  },
   { path: '**', redirectTo: 'scan' },
 ];

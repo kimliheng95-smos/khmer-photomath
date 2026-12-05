@@ -32,13 +32,18 @@ export class MathKeyboardComponent {
   readonly keypadTab = signal<'limitFunc' | 'calcDiff' | 'complexProbGeo'>('limitFunc');
 
   readonly quickExamples: QuickExample[] = [
-    { topic: 'LIMIT', label: 'lim(x→2) (x²−4)/(x−2)', expr: 'lim(x->2)(x^2 - 4)/(x - 2)' },
-    { topic: 'PROBABILITY', label: 'C(6, 2) / C(10, 2)', expr: 'C(6, 2) / C(10, 2)' },
-    { topic: 'COMPLEX', label: 'z² − 4z + 5 = 0', expr: 'z^2 - 4z + 5 = 0' },
+    { topic: 'LIMIT', label: 'lim(x→0) (2ˣ−3ˣ)/(4ˣ−5ˣ)', expr: 'lim(x->0)(2^x - 3^x)/(4^x - 5^x)' },
+    { topic: 'LIMIT', label: 'lim(x→0) ln(1+2x)/x', expr: 'lim(x->0)(ln(1 + 2x)/x)' },
+    { topic: 'FUNCTION', label: "d/dx(arctan(2x))", expr: 'd/dx(arctan(2x))' },
+    { topic: 'FUNCTION', label: "d/dx(xˣ)", expr: 'd/dx(x^x)' },
+    { topic: 'FUNCTION', label: 'tangent(x³ − 3x, 2)', expr: 'tangent(x^3 - 3x, 2)' },
+    { topic: 'INTEGRAL', label: '∫ ln(x) dx (ដោយផ្នែក)', expr: 'int(ln(x))dx' },
     { topic: 'INTEGRAL', label: '∫[0,2](3x²−2x+1)dx', expr: 'int[0,2](3x^2 - 2x + 1)dx' },
     { topic: 'DIFFERENTIAL_EQUATION', label: "y'' − 5y' + 6y = 0", expr: "y'' - 5y' + 6y = 0" },
-    { topic: 'FUNCTION', label: 'f(x) = x³ − 3x + 2', expr: 'f(x) = x^3 - 3x + 2' },
-    { topic: 'GEOMETRY', label: 'dot((2,-1,3),(1,4,-2))', expr: 'dot((2, -1, 3), (1, 4, -2))' },
+    { topic: 'COMPLEX', label: 'z² − 4z + 5 = 0', expr: 'z^2 - 4z + 5 = 0' },
+    { topic: 'PROBABILITY', label: 'zscore(85, 70, 10)', expr: 'zscore(85, 70, 10)' },
+    { topic: 'GEOMETRY', label: 'y² = 12x (ប៉ារ៉ាបូល)', expr: 'y^2 = 12x' },
+    { topic: 'GEOMETRY', label: 'dplane((1,2,3),(2,-1,2,-5))', expr: 'dplane((1, 2, 3), (2, -1, 2, -5))' },
   ];
 
   readonly digitKeys = computed<KeyButton[]>(() => {
@@ -54,25 +59,25 @@ export class MathKeyboardComponent {
       case 'limitFunc':
         return [
           { label: 'lim(x→', insert: 'lim(x->', variant: 'symbol' },
+          { label: '0+', insert: '0+', variant: 'symbol' },
           { label: '∞', insert: 'inf', variant: 'symbol' },
           { label: 'f(x)=', insert: 'f(x) = ', variant: 'symbol' },
           { label: 'd/dx(', insert: 'd/dx(', variant: 'symbol' },
           { label: 'x', insert: 'x', variant: 'symbol' },
           { label: 'x²', insert: 'x^2', variant: 'symbol' },
-          { label: 'x³', insert: 'x^3', variant: 'symbol' },
           { label: '√(', insert: 'sqrt(', variant: 'symbol' },
-          { label: 'sin(', insert: 'sin(', variant: 'symbol' },
-          { label: 'cos(', insert: 'cos(', variant: 'symbol' },
           { label: 'ln(', insert: 'ln(', variant: 'symbol' },
           { label: 'e^', insert: 'e^', variant: 'symbol' },
+          { label: 'sin(', insert: 'sin(', variant: 'symbol' },
+          { label: 'cos(', insert: 'cos(', variant: 'symbol' },
+          { label: 'tan(', insert: 'tan(', variant: 'symbol' },
+          { label: 'cot(', insert: 'cot(', variant: 'symbol' },
+          { label: '^', insert: '^', variant: 'operator' },
           { label: '(', insert: '(', variant: 'operator' },
           { label: ')', insert: ')', variant: 'operator' },
           { label: '/', insert: '/', variant: 'operator' },
           { label: '+', insert: ' + ', variant: 'operator' },
           { label: '−', insert: ' - ', variant: 'operator' },
-          { label: '×', insert: ' * ', variant: 'operator' },
-          { label: '^', insert: '^', variant: 'operator' },
-          { label: '=', insert: ' = ', variant: 'operator' },
         ];
       case 'calcDiff':
         return [
@@ -157,6 +162,12 @@ export class MathKeyboardComponent {
     const expr = this.expression().trim();
     if (!expr) return;
     this.history.solveAndSave(expr, 'KEYBOARD', null).subscribe();
+  }
+
+  solveWithAi(): void {
+    const expr = this.expression().trim();
+    if (!expr) return;
+    this.history.solveWithAiText(expr, 'KEYBOARD', this.i18n.lang()).subscribe();
   }
 
   keyClass(variant: KeyButton['variant']): string {

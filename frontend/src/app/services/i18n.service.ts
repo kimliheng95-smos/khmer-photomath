@@ -15,6 +15,7 @@ export type TranslationKey =
   | 'navPhysics'
   | 'navHistory'
   | 'navSaved'
+  | 'navFormulas'
   | 'backendOnline'
   | 'backendOffline'
   | 'heroTitle'
@@ -104,6 +105,7 @@ const DICTIONARY: Record<TranslationKey, { km: string; en: string }> = {
   navPhysics: { km: 'រូបវិទ្យា', en: 'Physics' },
   navHistory: { km: 'ប្រវត្តិ', en: 'History' },
   navSaved: { km: 'បានរក្សាទុក', en: 'Saved' },
+  navFormulas: { km: 'រូបមន្ត', en: 'Formulas' },
   backendOnline: { km: 'ភ្ជាប់ PostgreSQL រួចរាល់', en: 'PostgreSQL Connected' },
   backendOffline: { km: 'របៀបសាកល្បង (ក្នុងម៉ាស៊ីន)', en: 'Local Demo Mode' },
   heroTitle: {

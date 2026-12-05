@@ -58,14 +58,33 @@
               </button>
             </div>
 
-            <button
-              type="submit"
-              [disabled]="history.saving() || !expression().trim()"
-              class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-angkor-800 to-angkor-700 px-5 py-2 text-sm font-semibold text-white shadow-xs transition hover:from-angkor-900 hover:to-angkor-800 disabled:opacity-50"
-            >
-              {{ i18n.t('solveButton') }}
-              <span aria-hidden="true">→</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="submit"
+                [disabled]="history.saving() || history.aiLoading() || !expression().trim()"
+                class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-angkor-800 to-angkor-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:from-angkor-900 hover:to-angkor-800 disabled:opacity-50 sm:text-sm"
+              >
+                {{ i18n.t('solveButton') }}
+                <span aria-hidden="true">→</span>
+              </button>
+              <button
+                type="button"
+                (click)="solveWithAi()"
+                [disabled]="history.saving() || history.aiLoading() || !expression().trim()"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 px-4 py-2 text-xs font-bold text-angkor-950 shadow-xs transition hover:from-gold-400 hover:to-gold-300 disabled:opacity-50 sm:text-sm"
+              >
+                <span>✦</span>
+                {{
+                  history.aiLoading()
+                    ? i18n.lang() === 'km'
+                      ? 'កំពុងវិភាគ AI...'
+                      : 'AI Solving...'
+                    : i18n.lang() === 'km'
+                      ? 'AI ដោះស្រាយ'
+                      : 'Solve with AI'
+                }}
+              </button>
+            </div>
           </div>
         </div>
       </form>
