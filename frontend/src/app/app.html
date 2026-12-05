@@ -1,372 +1,261 @@
-<div class="min-h-screen bg-slate-50">
-  <!-- Header -->
-  <header class="border-b border-slate-200 bg-white">
-    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6">
-      <div>
-        <div class="flex items-center gap-2.5">
-          <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white font-semibold shadow-sm">
-            T
-          </div>
-          <h1 class="text-xl font-semibold tracking-tight text-slate-900">
-            Task Workspace
-          </h1>
+<div
+  class="min-h-screen pb-20 md:pb-10"
+  [class.lang-km]="i18n.lang() === 'km'"
+>
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <!-- Brand Identity -->
+      <a routerLink="/scan" class="flex items-center gap-3 group">
+        <div class="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-angkor-900 to-angkor-700 text-gold-300 shadow-sm ring-1 ring-gold-400/30">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <path d="M4 8V6a2 2 0 0 1 2-2h2" />
+            <path d="M20 8V6a2 2 0 0 0-2-2h-2" />
+            <path d="M4 16v2a2 2 0 0 0 2 2h2" />
+            <path d="M20 16v2a2 2 0 0 1-2 2h-2" />
+            <path d="M15.5 8H9l3.5 4L9 16h6.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </div>
-        <p class="mt-1 text-sm text-slate-500">
-          Full-stack CRUD starter powered by Angular, Spring Boot, and PostgreSQL
-        </p>
-      </div>
+        <div class="leading-tight">
+          <div class="flex items-center gap-2">
+            <span class="text-base font-extrabold tracking-tight text-angkor-950 group-hover:text-angkor-800">
+              {{ i18n.t('appTitle') }}
+            </span>
+            <span class="hidden rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-bold text-gold-700 ring-1 ring-inset ring-gold-300 sm:inline-flex">
+              {{ i18n.t('grade12Badge') }}
+            </span>
+          </div>
+          <span class="hidden text-[11px] font-medium text-slate-500 sm:block">
+            {{ i18n.t('appSubtitle') }}
+          </span>
+        </div>
+      </a>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200">
-          Angular
-        </span>
-        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200">
-          Spring Boot
-        </span>
-        <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 ring-1 ring-inset ring-sky-200">
-          PostgreSQL
-        </span>
+      <!-- Desktop Navigation -->
+      <nav aria-label="Main navigation" class="hidden items-center gap-1 rounded-xl bg-slate-100/90 p-1 md:flex">
+        <a
+          routerLink="/scan"
+          routerLinkActive="bg-white text-angkor-900 shadow-2xs"
+          class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:text-angkor-900"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 7V5a2 2 0 0 1 2-2h2M20 7V5a2 2 0 0 0-2-2h-2M4 17v2a2 2 0 0 0 2 2h2M20 17v2a2 2 0 0 1-2 2h-2" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          {{ i18n.t('navScan') }}
+        </a>
+
+        <a
+          routerLink="/keyboard"
+          routerLinkActive="bg-white text-angkor-900 shadow-2xs"
+          class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:text-angkor-900"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="5" width="20" height="14" rx="2" />
+            <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8" stroke-linecap="round" />
+          </svg>
+          {{ i18n.t('navKeyboard') }}
+        </a>
+
+        <a
+          routerLink="/history"
+          routerLinkActive="bg-white text-angkor-900 shadow-2xs"
+          class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:text-angkor-900"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9" />
+            <polyline points="12 7 12 12 15 14" />
+          </svg>
+          {{ i18n.t('navHistory') }}
+          <span class="rounded-full bg-angkor-100 px-1.5 py-0.5 text-[10px] font-bold text-angkor-800">
+            {{ i18n.formatDigits(history.totalCount()) }}
+          </span>
+        </a>
+
+        <a
+          routerLink="/saved"
+          routerLinkActive="bg-white text-angkor-900 shadow-2xs"
+          class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:text-angkor-900"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+          </svg>
+          {{ i18n.t('navSaved') }}
+          <span class="rounded-full bg-gold-100 px-1.5 py-0.5 text-[10px] font-bold text-gold-700">
+            {{ i18n.formatDigits(history.bookmarkedCount()) }}
+          </span>
+        </a>
+      </nav>
+
+      <!-- Right Utility Controls -->
+      <div class="flex items-center gap-2">
         <button
           type="button"
-          (click)="loadTasks()"
-          [disabled]="loading()"
-          class="ml-1 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:opacity-50"
+          (click)="history.loadHistory()"
+          title="Check / reconnect Spring Boot + PostgreSQL"
+          class="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset transition hover:opacity-85 lg:inline-flex"
+          [class]="
+            history.backendOnline()
+              ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+              : 'bg-gold-50 text-gold-700 ring-gold-200'
+          "
         >
-          Refresh
+          <span
+            class="h-1.5 w-1.5 rounded-full"
+            [class]="history.backendOnline() ? 'bg-emerald-500' : 'bg-gold-500'"
+          ></span>
+          {{ history.backendOnline() ? i18n.t('backendOnline') : i18n.t('backendOffline') }}
         </button>
+
+        <button
+          type="button"
+          (click)="i18n.toggleNumerals()"
+          title="Toggle Khmer / Arabic digits"
+          [class]="
+            i18n.numeralMode() === 'khmer'
+              ? 'rounded-lg border border-gold-300 bg-gold-50 px-2.5 py-1.5 text-xs font-bold text-gold-700 transition hover:bg-gold-100'
+              : 'rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50'
+          "
+        >
+          {{ i18n.numeralMode() === 'khmer' ? '០-៩' : '0-9' }}
+        </button>
+
+        <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+          <button
+            type="button"
+            (click)="i18n.setLang('km')"
+            [class]="
+              i18n.lang() === 'km'
+                ? 'rounded-md bg-angkor-800 px-2.5 py-1 text-xs font-bold text-white shadow-2xs'
+                : 'rounded-md px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900'
+            "
+          >
+            ខ្មែរ
+          </button>
+          <button
+            type="button"
+            (click)="i18n.setLang('en')"
+            [class]="
+              i18n.lang() === 'en'
+                ? 'rounded-md bg-angkor-800 px-2.5 py-1 text-xs font-bold text-white shadow-2xs'
+                : 'rounded-md px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900'
+            "
+          >
+            EN
+          </button>
+        </div>
       </div>
     </div>
   </header>
 
-  <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-    <!-- Alerts -->
-    @if (errorMessage()) {
-      <div
-        role="alert"
-        class="mb-6 flex items-start justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-      >
-        <div>
-          <p class="font-medium">Request issue</p>
-          <p class="mt-0.5 text-rose-700">{{ errorMessage() }}</p>
-        </div>
-        <button
-          type="button"
-          (click)="loadTasks()"
-          class="shrink-0 rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100"
-        >
-          Retry
-        </button>
-      </div>
-    }
-
-    @if (successMessage()) {
-      <div
-        role="status"
-        class="mb-6 flex items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-      >
-        <span>{{ successMessage() }}</span>
-        <button
-          type="button"
-          (click)="successMessage.set(null)"
-          class="text-xs font-medium text-emerald-700 hover:underline"
-        >
-          Dismiss
-        </button>
-      </div>
-    }
-
-    <!-- Summary Cards -->
-    <section class="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
-      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Shown Tasks</p>
-        <p class="mt-1 text-2xl font-semibold text-slate-900">{{ totalCount() }}</p>
-      </div>
-      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">To Do</p>
-        <p class="mt-1 text-2xl font-semibold text-slate-800">{{ todoCount() }}</p>
-      </div>
-      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <p class="text-xs font-medium uppercase tracking-wider text-sky-600">In Progress</p>
-        <p class="mt-1 text-2xl font-semibold text-sky-700">{{ inProgressCount() }}</p>
-      </div>
-      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <p class="text-xs font-medium uppercase tracking-wider text-emerald-600">Done</p>
-        <p class="mt-1 text-2xl font-semibold text-emerald-700">{{ doneCount() }}</p>
-      </div>
-    </section>
-
-    <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
-      <!-- Create / Edit Form -->
-      <section class="lg:col-span-4">
-        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <div class="flex items-center justify-between">
-            <h2 class="text-base font-semibold text-slate-900">
-              {{ isEditing() ? 'Edit Task #' + editingTaskId() : 'Create Task' }}
-            </h2>
-            @if (isEditing()) {
-              <button
-                type="button"
-                (click)="cancelEdit()"
-                class="text-xs font-medium text-slate-500 hover:text-slate-800"
-              >
-                Cancel
-              </button>
-            }
+  <!-- Grade 12 Angkor Hero Strip -->
+  <section class="relative overflow-hidden border-b border-gold-400/30 bg-gradient-to-r from-angkor-950 via-angkor-900 to-angkor-800 text-white">
+    <div class="angkor-pattern pointer-events-none absolute inset-0 opacity-30"></div>
+    <div class="relative mx-auto max-w-7xl px-4 py-5 sm:px-6">
+      <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <div class="max-w-3xl">
+          <div class="inline-flex items-center gap-1.5 rounded-full bg-gold-400/20 px-3 py-0.5 text-[11px] font-bold text-gold-200 ring-1 ring-inset ring-gold-300/35">
+            <span>★</span>
+            <span>{{ i18n.t('grade12OnlyNotice') }}</span>
           </div>
-
-          <form [formGroup]="taskForm" (ngSubmit)="submitForm()" class="mt-5 space-y-4">
-            <div>
-              <label for="title" class="block text-sm font-medium text-slate-700">
-                Title <span class="text-rose-500">*</span>
-              </label>
-              <input
-                id="title"
-                type="text"
-                formControlName="title"
-                placeholder="e.g., Design database schema"
-                class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-              />
-              @if (taskForm.controls.title.touched && taskForm.controls.title.invalid) {
-                <p class="mt-1 text-xs text-rose-600">
-                  @if (taskForm.controls.title.hasError('required')) {
-                    Title is required.
-                  } @else if (taskForm.controls.title.hasError('maxlength')) {
-                    Title must be at most 150 characters.
-                  }
-                </p>
-              }
-            </div>
-
-            <div>
-              <label for="description" class="block text-sm font-medium text-slate-700">
-                Description
-              </label>
-              <textarea
-                id="description"
-                rows="3"
-                formControlName="description"
-                placeholder="Optional notes or acceptance criteria..."
-                class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-              ></textarea>
-              @if (taskForm.controls.description.touched && taskForm.controls.description.hasError('maxlength')) {
-                <p class="mt-1 text-xs text-rose-600">
-                  Description must be at most 1000 characters.
-                </p>
-              }
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label for="status" class="block text-sm font-medium text-slate-700">Status</label>
-                <select
-                  id="status"
-                  formControlName="status"
-                  class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                >
-                  @for (opt of statusOptions; track opt.value) {
-                    <option [value]="opt.value">{{ opt.label }}</option>
-                  }
-                </select>
-              </div>
-
-              <div>
-                <label for="priority" class="block text-sm font-medium text-slate-700">Priority</label>
-                <select
-                  id="priority"
-                  formControlName="priority"
-                  class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                >
-                  @for (opt of priorityOptions; track opt.value) {
-                    <option [value]="opt.value">{{ opt.label }}</option>
-                  }
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label for="dueDate" class="block text-sm font-medium text-slate-700">Due Date</label>
-              <input
-                id="dueDate"
-                type="date"
-                formControlName="dueDate"
-                class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-              />
-            </div>
-
-            <div class="pt-2 flex items-center gap-2">
-              <button
-                type="submit"
-                [disabled]="saving()"
-                class="inline-flex flex-1 items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                @if (saving()) {
-                  Saving...
-                } @else {
-                  {{ isEditing() ? 'Update Task' : 'Add Task' }}
-                }
-              </button>
-              @if (isEditing()) {
-                <button
-                  type="button"
-                  (click)="cancelEdit()"
-                  class="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-              }
-            </div>
-          </form>
-        </div>
-      </section>
-
-      <!-- Task List & Filters -->
-      <section class="lg:col-span-8">
-        <div class="rounded-2xl border border-slate-200 bg-white shadow-2xs">
-          <!-- Filter Bar -->
-          <div class="flex flex-col gap-4 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex flex-wrap gap-1.5">
-              @for (tab of filterTabs; track tab.value) {
-                <button
-                  type="button"
-                  (click)="setStatusFilter(tab.value)"
-                  [class]="
-                    statusFilter() === tab.value
-                      ? 'rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white shadow-2xs'
-                      : 'rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200'
-                  "
-                >
-                  {{ tab.label }}
-                </button>
-              }
-            </div>
-
-            <div class="relative w-full sm:w-64">
-              <input
-                type="search"
-                [value]="searchQuery()"
-                (input)="onSearchChange($any($event.target).value)"
-                placeholder="Search title or notes..."
-                aria-label="Search tasks"
-                class="block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-              />
-              @if (searchQuery()) {
-                <button
-                  type="button"
-                  (click)="clearSearch()"
-                  aria-label="Clear search"
-                  class="absolute inset-y-0 right-2 flex items-center text-xs text-slate-400 hover:text-slate-600"
-                >
-                  Clear
-                </button>
-              }
-            </div>
-          </div>
-
-          <!-- List Body -->
-          <div class="divide-y divide-slate-200">
-            @if (loading() && tasks().length === 0) {
-              <div class="p-10 text-center text-sm text-slate-500">
-                Loading tasks from PostgreSQL...
-              </div>
-            } @else if (tasks().length === 0) {
-              <div class="p-12 text-center">
-                <p class="text-sm font-medium text-slate-700">No tasks found</p>
-                <p class="mt-1 text-xs text-slate-500">
-                  Create a new task on the left or adjust your active filters.
-                </p>
-              </div>
-            } @else {
-              @for (task of tasks(); track task.id) {
-                <article class="flex flex-col gap-4 p-5 transition hover:bg-slate-50/70 sm:flex-row sm:items-start sm:justify-between">
-                  <div class="min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <h3 class="text-sm font-semibold text-slate-900">{{ task.title }}</h3>
-                      <span
-                        class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset"
-                        [class]="statusBadgeClass(task.status)"
-                      >
-                        {{ formatStatus(task.status) }}
-                      </span>
-                      <span
-                        class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset"
-                        [class]="priorityBadgeClass(task.priority)"
-                      >
-                        {{ task.priority }}
-                      </span>
-                    </div>
-
-                    @if (task.description) {
-                      <p class="mt-1.5 text-sm text-slate-600 whitespace-pre-line">
-                        {{ task.description }}
-                      </p>
-                    }
-
-                    <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
-                      <span>#{{ task.id }}</span>
-                      @if (task.dueDate) {
-                        <span>Due {{ task.dueDate | date: 'mediumDate' }}</span>
-                      }
-                      <span>Updated {{ task.updatedAt | date: 'short' }}</span>
-                    </div>
-                  </div>
-
-                  <div class="flex shrink-0 flex-wrap items-center gap-2">
-                    <select
-                      aria-label="Change task status"
-                      [value]="task.status"
-                      [disabled]="busyTaskId() === task.id"
-                      (change)="changeTaskStatus(task, $any($event.target).value)"
-                      class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
-                    >
-                      @for (opt of statusOptions; track opt.value) {
-                        <option [value]="opt.value" [selected]="opt.value === task.status">
-                          {{ opt.label }}
-                        </option>
-                      }
-                    </select>
-
-                    <button
-                      type="button"
-                      (click)="startEdit(task)"
-                      [disabled]="busyTaskId() === task.id"
-                      class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                    >
-                      Edit
-                    </button>
-
-                    @if (confirmDeleteId() === task.id) {
-                      <button
-                        type="button"
-                        (click)="confirmDelete(task)"
-                        [disabled]="busyTaskId() === task.id"
-                        class="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50"
-                      >
-                        Confirm
-                      </button>
-                      <button
-                        type="button"
-                        (click)="cancelDelete()"
-                        class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
-                      >
-                        No
-                      </button>
-                    } @else {
-                      <button
-                        type="button"
-                        (click)="requestDelete(task.id)"
-                        [disabled]="busyTaskId() === task.id"
-                        class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
-                      >
-                        Delete
-                      </button>
-                    }
-                  </div>
-                </article>
-              }
+          <h1 class="mt-2 text-lg font-bold tracking-tight text-white sm:text-xl">
+            {{ i18n.t('heroTitle') }}
+          </h1>
+          <div class="mt-2.5 flex flex-wrap gap-1.5">
+            @for (topic of grade12Topics; track topic) {
+              <span class="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-angkor-100 ring-1 ring-inset ring-white/15">
+                {{ i18n.topicLabel(topic) }}
+              </span>
             }
           </div>
         </div>
-      </section>
+
+        <div class="flex flex-wrap gap-2.5 shrink-0">
+          <div class="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 backdrop-blur-xs">
+            <span class="block text-[10px] font-medium uppercase tracking-wider text-angkor-200">
+              {{ i18n.t('totalSolved') }}
+            </span>
+            <span class="font-math text-lg font-bold text-white">
+              {{ i18n.formatDigits(history.totalCount()) }}
+            </span>
+          </div>
+          <div class="rounded-xl border border-gold-300/25 bg-gold-400/15 px-3.5 py-2 backdrop-blur-xs">
+            <span class="block text-[10px] font-medium uppercase tracking-wider text-gold-200">
+              {{ i18n.t('savedCount') }}
+            </span>
+            <span class="font-math text-lg font-bold text-gold-300">
+              {{ i18n.formatDigits(history.bookmarkedCount()) }}
+            </span>
+          </div>
+          <div class="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 backdrop-blur-xs">
+            <span class="block text-[10px] font-medium uppercase tracking-wider text-angkor-200">
+              {{ i18n.t('cameraScans') }}
+            </span>
+            <span class="font-math text-lg font-bold text-white">
+              {{ i18n.formatDigits(history.scanCount()) }}
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
+    <div class="h-1 w-full bg-gradient-to-r from-gold-600 via-gold-400 to-gold-600"></div>
+  </section>
+
+  <!-- Main Workspace Outlet -->
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <router-outlet />
   </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav
+    aria-label="Mobile navigation"
+    class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur-md md:hidden"
+  >
+    <a
+      routerLink="/scan"
+      routerLinkActive="text-angkor-800 bg-angkor-50"
+      class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-slate-500"
+    >
+      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M4 7V5a2 2 0 0 1 2-2h2M20 7V5a2 2 0 0 0-2-2h-2M4 17v2a2 2 0 0 0 2 2h2M20 17v2a2 2 0 0 1-2 2h-2" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+      <span>{{ i18n.t('navScan') }}</span>
+    </a>
+
+    <a
+      routerLink="/keyboard"
+      routerLinkActive="text-angkor-800 bg-angkor-50"
+      class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-slate-500"
+    >
+      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="2" y="5" width="20" height="14" rx="2" />
+        <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8" stroke-linecap="round" />
+      </svg>
+      <span>{{ i18n.t('navKeyboard') }}</span>
+    </a>
+
+    <a
+      routerLink="/history"
+      routerLinkActive="text-angkor-800 bg-angkor-50"
+      class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-slate-500"
+    >
+      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="9" />
+        <polyline points="12 7 12 12 15 14" />
+      </svg>
+      <span>{{ i18n.t('navHistory') }}</span>
+    </a>
+
+    <a
+      routerLink="/saved"
+      routerLinkActive="text-angkor-800 bg-angkor-50"
+      class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-slate-500"
+    >
+      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+      </svg>
+      <span>{{ i18n.t('navSaved') }}</span>
+    </a>
+  </nav>
 </div>

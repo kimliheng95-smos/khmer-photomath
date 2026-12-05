@@ -1,0 +1,358 @@
+<section class="space-y-5">
+  @if (history.isOutOfGrade12Scope()) {
+    <div
+      role="alert"
+      class="rounded-2xl border-2 border-gold-300 bg-gold-50/90 p-5 text-sm text-amber-950 shadow-xs"
+    >
+      <div class="flex items-start gap-3">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-200 text-gold-700 font-extrabold">
+          12
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="font-bold text-angkor-950">{{ i18n.t('grade12ScopeErrorTitle') }}</p>
+          <p class="mt-1 text-xs leading-relaxed text-amber-900">
+            {{ i18n.t('grade12ScopeErrorBody') }}
+          </p>
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            @for (topic of grade12Topics; track topic) {
+              <span
+                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset"
+                [class]="topicBadgeClass(topic)"
+              >
+                {{ i18n.topicLabel(topic) }}
+              </span>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (history.solveError()) {
+    <div
+      role="alert"
+      class="rounded-2xl border border-rose-200 bg-rose-50/90 p-5 text-sm text-rose-900 shadow-xs"
+    >
+      <div class="flex items-start gap-3">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700 font-bold">
+          !
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold">{{ i18n.t('solveErrorTitle') }}</p>
+          <p class="mt-1 text-rose-700">{{ history.solveError() }}</p>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (problem(); as current) {
+    <!-- Primary Solution Card -->
+    <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+      <!-- Angkor Blue Header with Final Answer -->
+      <div class="relative bg-gradient-to-br from-angkor-900 via-angkor-800 to-angkor-700 p-6 text-white">
+        <div class="angkor-pattern pointer-events-none absolute inset-0 opacity-35"></div>
+        <div class="relative">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center rounded-full bg-gold-400/20 px-2.5 py-0.5 text-xs font-semibold text-gold-200 ring-1 ring-inset ring-gold-300/35">
+                {{ i18n.topicLabel(current.topic) }}
+              </span>
+              <span class="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-angkor-100 ring-1 ring-inset ring-white/15">
+                {{ i18n.sourceLabel(current.inputSource) }}
+              </span>
+              @if (current.confidence !== null && current.confidence !== undefined) {
+                <span class="inline-flex items-center rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-xs font-medium text-emerald-100 ring-1 ring-inset ring-emerald-300/30">
+                  OCR {{ i18n.formatDigits(current.confidence) }}%
+                </span>
+              }
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                (click)="copyAnswer(current.result)"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white backdrop-blur-xs transition hover:bg-white/20"
+              >
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                {{ copied() ? i18n.t('copied') : i18n.t('copyAnswer') }}
+              </button>
+
+              <button
+                type="button"
+                (click)="history.toggleBookmark(current)"
+                [class]="
+                  current.bookmarked
+                    ? 'inline-flex items-center gap-1.5 rounded-lg bg-gold-400 px-2.5 py-1.5 text-xs font-semibold text-angkor-950 shadow-xs transition hover:bg-gold-300'
+                    : 'inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20'
+                "
+              >
+                <svg
+                  class="h-3.5 w-3.5"
+                  viewBox="0 0 24 24"
+                  [attr.fill]="current.bookmarked ? 'currentColor' : 'none'"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                </svg>
+                {{ current.bookmarked ? i18n.t('bookmarked') : i18n.t('bookmark') }}
+              </button>
+            </div>
+          </div>
+
+          <p class="mt-4 text-xs font-medium uppercase tracking-wider text-angkor-200">
+            {{ i18n.t('solutionHeader') }}
+          </p>
+          <p class="font-math mt-1 text-base font-medium text-angkor-100 break-words">
+            {{ i18n.formatDigits(current.expression) }}
+          </p>
+
+          <!-- Highlighted Final Answer Box -->
+          <div class="mt-4 rounded-xl border border-gold-300/35 bg-white/10 p-4 backdrop-blur-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-gold-300">
+                {{ i18n.t('finalAnswer') }}
+              </span>
+              <span class="text-[11px] text-angkor-200">
+                {{ current.createdAt | date: 'short' }}
+              </span>
+            </div>
+            <p class="font-math mt-1.5 text-2xl font-bold tracking-tight text-white break-words">
+              {{ i18n.formatDigits(current.result) }}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step-by-Step Accordion Body -->
+      <div class="p-6">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-slate-900">
+              {{ i18n.t('stepsTitle') }}
+            </h3>
+            <span class="rounded-full bg-angkor-50 px-2.5 py-0.5 text-xs font-semibold text-angkor-800">
+              {{ i18n.formatDigits(current.steps.length) }} {{ i18n.t('stepsCountLabel') }}
+            </span>
+          </div>
+
+          @if (current.steps.length > 0) {
+            <button
+              type="button"
+              (click)="toggleExpandAll()"
+              class="text-xs font-semibold text-angkor-700 hover:text-angkor-900 hover:underline"
+            >
+              {{ allExpanded() ? i18n.t('collapseAll') : i18n.t('expandAll') }}
+            </button>
+          }
+        </div>
+
+        <ol class="mt-4 space-y-3">
+          @for (step of current.steps; track $index) {
+            <li class="overflow-hidden rounded-xl border border-slate-200/90 bg-slate-50/50 transition hover:border-angkor-200">
+              <button
+                type="button"
+                (click)="toggleStep($index)"
+                class="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
+              >
+                <div class="flex min-w-0 items-center gap-3">
+                  <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-angkor-800 text-xs font-bold text-gold-300 shadow-2xs">
+                    {{ i18n.formatDigits($index + 1) }}
+                  </span>
+                  <div class="min-w-0">
+                    <span class="block text-[11px] font-semibold uppercase tracking-wide text-gold-700">
+                      {{ i18n.t('stepPrefix') }} {{ i18n.formatDigits($index + 1) }}
+                    </span>
+                    <span class="block text-sm font-semibold text-slate-900">
+                      {{ i18n.lang() === 'km' ? step.titleKm : step.titleEn }}
+                    </span>
+                  </div>
+                </div>
+
+                <svg
+                  class="h-4 w-4 shrink-0 text-slate-400 transition-transform"
+                  [class.rotate-180]="isStepExpanded($index)"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </button>
+
+              @if (isStepExpanded($index)) {
+                <div class="border-t border-slate-200/70 bg-white px-4 py-3.5 pl-14">
+                  @if (i18n.lang() === 'km' ? step.detailKm : step.detailEn) {
+                    <p class="text-sm text-slate-600">
+                      {{ i18n.lang() === 'km' ? step.detailKm : step.detailEn }}
+                    </p>
+                  }
+                  @if (step.mathExpression) {
+                    <div class="font-math mt-2.5 inline-block max-w-full overflow-x-auto rounded-lg border border-angkor-100 bg-angkor-50/70 px-3.5 py-2 text-sm font-semibold text-angkor-900">
+                      {{ i18n.formatDigits(step.mathExpression) }}
+                    </div>
+                  }
+                </div>
+              }
+            </li>
+          }
+        </ol>
+      </div>
+    </div>
+
+    <!-- Coordinate Graph Preview -->
+    @if (current.graph; as graph) {
+      <div class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">{{ i18n.t('graphTitle') }}</h3>
+            <p class="font-math text-xs text-slate-500">{{ i18n.formatDigits(graph.label) }}</p>
+          </div>
+          <span
+            class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset"
+            [class]="topicBadgeClass(current.topic)"
+          >
+            {{ i18n.topicLabel(current.topic) }}
+          </span>
+        </div>
+
+        <div class="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70 p-2">
+          <svg
+            [attr.viewBox]="'0 0 ' + svgWidth + ' ' + svgHeight"
+            class="h-48 w-full"
+            role="img"
+            [attr.aria-label]="graph.label"
+          >
+            <!-- Subtle Grid -->
+            <line
+              [attr.x1]="svgPad"
+              [attr.y1]="svgHeight / 2"
+              [attr.x2]="svgWidth - svgPad"
+              [attr.y2]="svgHeight / 2"
+              stroke="#e2e8f0"
+              stroke-dasharray="4 4"
+            />
+            <line
+              [attr.x1]="svgWidth / 2"
+              [attr.y1]="svgPad"
+              [attr.x2]="svgWidth / 2"
+              [attr.y2]="svgHeight - svgPad"
+              stroke="#e2e8f0"
+              stroke-dasharray="4 4"
+            />
+
+            <!-- X Axis (y = 0) -->
+            @if (graph.yMin <= 0 && graph.yMax >= 0) {
+              <line
+                [attr.x1]="svgPad"
+                [attr.y1]="mapY(graph, 0)"
+                [attr.x2]="svgWidth - svgPad"
+                [attr.y2]="mapY(graph, 0)"
+                stroke="#64748b"
+                stroke-width="1.4"
+              />
+            }
+
+            <!-- Y Axis (x = 0) -->
+            @if (graph.xMin <= 0 && graph.xMax >= 0) {
+              <line
+                [attr.x1]="mapX(graph, 0)"
+                [attr.y1]="svgPad"
+                [attr.x2]="mapX(graph, 0)"
+                [attr.y2]="svgHeight - svgPad"
+                stroke="#64748b"
+                stroke-width="1.4"
+              />
+            }
+
+            <!-- Function Curve -->
+            <polyline
+              fill="none"
+              stroke="#1e3a8a"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              [attr.points]="buildPolyline(graph)"
+            />
+
+            <!-- Highlighted Root Dots -->
+            @for (root of graph.roots; track root) {
+              @if (root >= graph.xMin && root <= graph.xMax) {
+                <circle
+                  [attr.cx]="mapX(graph, root)"
+                  [attr.cy]="mapY(graph, 0)"
+                  r="5.5"
+                  fill="#f59e0b"
+                  stroke="#ffffff"
+                  stroke-width="2"
+                />
+              }
+            }
+          </svg>
+        </div>
+
+        <div class="mt-3 flex flex-wrap gap-4 text-xs text-slate-600">
+          @if (graph.roots.length > 0) {
+            <div class="flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-full bg-gold-500"></span>
+              <span class="font-medium text-slate-500">{{ i18n.t('rootsLabel') }}:</span>
+              <span class="font-math font-semibold text-slate-900">
+                @for (r of graph.roots; track r; let last = $last) {
+                  ({{ formatNumber(r) }}, {{ i18n.formatDigits(0) }})@if (!last) {, }
+                }
+              </span>
+            </div>
+          }
+          @if (graph.yIntercept !== null) {
+            <div class="flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-full bg-angkor-700"></span>
+              <span class="font-medium text-slate-500">{{ i18n.t('yInterceptLabel') }}:</span>
+              <span class="font-math font-semibold text-slate-900">
+                ({{ i18n.formatDigits(0) }}, {{ formatNumber(graph.yIntercept) }})
+              </span>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  } @else {
+    <!-- Empty Solution State -->
+    <div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/80 p-10 text-center">
+      <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-angkor-50 text-angkor-800 ring-1 ring-angkor-100">
+        <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M4 7V5a2 2 0 0 1 2-2h2" />
+          <path d="M20 7V5a2 2 0 0 0-2-2h-2" />
+          <path d="M4 17v2a2 2 0 0 0 2 2h2" />
+          <path d="M20 17v2a2 2 0 0 1-2 2h-2" />
+          <path d="M8 12h8" />
+          <path d="M12 8v8" />
+        </svg>
+      </div>
+      <h3 class="mt-4 text-base font-bold text-slate-900">
+        {{ i18n.t('emptySolutionTitle') }}
+      </h3>
+      <p class="mt-1.5 max-w-sm text-sm text-slate-500">
+        {{ i18n.t('emptySolutionBody') }}
+      </p>
+      <div class="mt-5 flex flex-wrap justify-center gap-2">
+        <a
+          routerLink="/scan"
+          class="rounded-xl bg-angkor-800 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-angkor-900"
+        >
+          {{ i18n.t('tryScanCta') }}
+        </a>
+        <a
+          routerLink="/keyboard"
+          class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          {{ i18n.t('tryKeyboardCta') }}
+        </a>
+      </div>
+    </div>
+  }
+</section>
+

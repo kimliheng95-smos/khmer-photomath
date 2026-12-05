@@ -1,88 +1,65 @@
-# Angular + Spring Boot + PostgreSQL Full-Stack CRUD Starter
+# Khmer PhotoMath — Angular + Spring Boot + PostgreSQL
 
-A monorepo full-stack starter featuring an **Angular** frontend styled with **Tailwind CSS**, a **Spring Boot** REST API (Java 21 + Maven Wrapper), and **PostgreSQL** configured for both **Docker Compose** and **local PostgreSQL (`localhost:5432`)**.
+A bilingual (**Khmer / English**) step-by-step math solver web application built with **Angular 22**, **Tailwind CSS v4**, **Spring Boot 4.2.0** (Java 21 + Maven Wrapper), and **PostgreSQL**.
+
+## Key Features
+
+- **Bilingual UI (ខ្មែរ / EN)** with `Noto Sans Khmer` typography and toggleable **Khmer (`០-៩`) / Arabic (`0-9`)** numeral display
+- **Angkor Royal Blue & Warm Gold** educational light theme with responsive desktop navigation and mobile bottom navigation
+- **Scan & Photo Upload (`/scan`)**: Live camera viewfinder, drag-and-drop photo upload, animated scan overlay, editable OCR review bar, and 4 interactive sample math notebook cards
+- **Interactive Math Keyboard (`/keyboard`)**: Basic, Algebra, and Functions tabs, Khmer numeral keypad support, and 1-click formula examples
+- **Step-by-Step Solution Viewer & Graph**: Bilingual solving steps (linear equations, quadratic equations via discriminant Δ, polynomial derivatives, arithmetic & trigonometry) plus an SVG coordinate graph preview
+- **History & Saved Bookmarks (`/history`, `/saved`)**: Search, topic filters, bookmarking, and delete backed by Spring Boot + PostgreSQL (with graceful local fallback when offline)
 
 ## Project Structure
 
-- `backend/` — Spring Boot 4.2.0 (Java 21, Spring Web MVC, Spring Data JPA, Validation, PostgreSQL Driver, Actuator, Lombok)
-- `frontend/` — Angular 22 + Tailwind CSS v4 + `/api` dev proxy to `http://localhost:8080`
+- `backend/` — Spring Boot 4.2.0 REST API (`/api/math/problems` & `/api/tasks`), Spring Data JPA, PostgreSQL driver, Maven Wrapper (`mvnw` / `mvnw.cmd`)
+- `frontend/` — Angular 22 + Tailwind CSS v4 + `/api` dev proxy (`proxy.conf.json`)
 - `docker-compose.yml` — PostgreSQL 17 service with persistent volume and healthcheck
 - `.env.example` — Environment variables for PostgreSQL & Spring Boot
 
-## Prerequisites
+## Running Locally
 
-- **Java 21** (Maven Wrapper `backend/mvnw.cmd` is included; no global `mvn` install required)
-- **Node.js & npm**
-- **PostgreSQL 14+** (either via **Docker Desktop** or a **local PostgreSQL installation** on port `5432`)
-
-## 1. Start PostgreSQL
-
-### Option A: Docker Compose (Recommended)
+### 1. Start PostgreSQL
 
 ```powershell
 docker compose up -d
 ```
 
-This creates PostgreSQL on `localhost:5432` with database `app_db`, username `postgres`, password `postgres`.
+Or use a local PostgreSQL instance on `localhost:5432` with database `app_db` (override via `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`).
 
-### Option B: Local PostgreSQL (`localhost:5432`)
-
-Create the `app_db` database in your local PostgreSQL instance (e.g., via `psql` or pgAdmin):
-
-```sql
-CREATE DATABASE app_db;
-```
-
-If your local PostgreSQL uses a different password, port, or database name, set environment variables before running the backend:
-
-```powershell
-$env:DB_URL="jdbc:postgresql://localhost:5432/app_db"
-$env:DB_USERNAME="postgres"
-$env:DB_PASSWORD="your_password"
-```
-
-## 2. Run the Spring Boot Backend
+### 2. Start the Spring Boot Backend
 
 ```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-The API starts on `http://localhost:8080`. On first startup with an empty `tasks` table, `DataSeeder` inserts 3 sample tasks.
+API runs on `http://localhost:8080`:
+- `GET /api/math/problems?topic=ALGEBRA&bookmarked=true&q=...`
+- `GET /api/math/problems/{id}`
+- `POST /api/math/problems`
+- `PATCH /api/math/problems/{id}/bookmark`
+- `DELETE /api/math/problems/{id}`
 
-### API Endpoints
-
-- `GET /api/tasks?status=TODO&q=keyword` — List/filter tasks
-- `GET /api/tasks/{id}` — Get task by ID
-- `POST /api/tasks` — Create task
-- `PUT /api/tasks/{id}` — Update task
-- `PATCH /api/tasks/{id}/status` — Update task status
-- `DELETE /api/tasks/{id}` — Delete task
-- `GET /actuator/health` — Backend health check
-
-## 3. Run the Angular Frontend
+### 3. Start the Angular Frontend
 
 ```powershell
 cd frontend
 npm start
 ```
 
-Open `http://localhost:4200`. Requests to `/api/**` are automatically proxied to `http://localhost:8080` via `frontend/proxy.conf.json`.
+Open `http://localhost:4200`.
 
-## Running Tests & Builds
-
-### Backend Tests (uses in-memory H2 in PostgreSQL mode)
+## Testing & Building
 
 ```powershell
+# Backend tests (in-memory H2 in PostgreSQL compatibility mode)
 cd backend
 .\mvnw.cmd test
-```
 
-### Frontend Unit Tests & Production Build
-
-```powershell
+# Frontend unit tests & production build
 cd frontend
 npm test -- --watch=false
 npm run build
 ```
-

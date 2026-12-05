@@ -1,5 +1,6 @@
 package com.khmerphotomath.backend.common;
 
+import com.khmerphotomath.backend.math.MathProblemNotFoundException;
 import com.khmerphotomath.backend.task.TaskNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -25,8 +26,8 @@ public class GlobalExceptionHandler {
     ) {
     }
 
-    @ExceptionHandler(TaskNotFoundException.class)
-    public ResponseEntity<ApiError> handleNotFound(TaskNotFoundException ex) {
+    @ExceptionHandler({TaskNotFoundException.class, MathProblemNotFoundException.class})
+    public ResponseEntity<ApiError> handleNotFound(RuntimeException ex) {
         return buildError(HttpStatus.NOT_FOUND, ex.getMessage(), Map.of());
     }
 

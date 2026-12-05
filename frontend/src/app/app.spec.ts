@@ -1,29 +1,41 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { App } from './app';
-import { Task } from './models/task.model';
+import { routes } from './app.routes';
+import { MathProblem } from './models/math.model';
 
-describe('App', () => {
+describe('Khmer PhotoMath Grade 12 App', () => {
   let httpMock: HttpTestingController;
 
-  const sampleTasks: Task[] = [
+  const sampleProblems: MathProblem[] = [
     {
       id: 1,
-      title: 'Test PostgreSQL integration',
-      description: 'Verify REST API persistence',
-      status: 'TODO',
-      priority: 'HIGH',
-      dueDate: '2026-12-10',
-      createdAt: '2026-12-04T10:00:00Z',
-      updatedAt: '2026-12-04T10:00:00Z',
+      expression: 'lim(x->2)(x^2 - 4)/(x - 2)',
+      inputSource: 'CAMERA',
+      topic: 'LIMIT',
+      result: '4',
+      bookmarked: true,
+      confidence: 99,
+      createdAt: '2026-12-05T06:00:00Z',
+      updatedAt: '2026-12-05T06:00:00Z',
+      steps: [
+        {
+          titleKm: 'សម្រួលកត្តា និងគណនាលីមីត',
+          titleEn: 'Factor and cancel common term',
+          detailKm: 'បំបែក (x − 2)(x + 2) រួចសម្រួល (x − 2)',
+          detailEn: 'Factor (x − 2)(x + 2) and cancel (x − 2)',
+          mathExpression: 'lim(x→2)(x + 2) = 4',
+        },
+      ],
     },
   ];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
@@ -33,63 +45,37 @@ describe('App', () => {
     httpMock.verify();
   });
 
-  it('should create the app and load tasks', async () => {
+  it('should render Grade 12 Khmer PhotoMath header and load Grade 12 history', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    const req = httpMock.expectOne('/api/tasks');
+    const req = httpMock.expectOne('/api/math/problems');
     expect(req.request.method).toBe('GET');
-    req.flush(sampleTasks);
+    req.flush(sampleProblems);
 
     await fixture.whenStable();
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Task Workspace');
-    expect(compiled.textContent).toContain('Test PostgreSQL integration');
+    expect(compiled.textContent).toContain('Khmer PhotoMath');
+    expect(fixture.componentInstance.history.backendOnline()).toBe(true);
+    expect(fixture.componentInstance.history.totalCount()).toBe(1);
   });
 
-  it('should create a new task when form is submitted', async () => {
+  it('should switch between Khmer and English Grade 12 topic labels', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    httpMock.expectOne('/api/tasks').flush(sampleTasks);
+    httpMock.expectOne('/api/math/problems').flush(sampleProblems);
     await fixture.whenStable();
 
     const app = fixture.componentInstance;
-    app.taskForm.setValue({
-      title: 'Add Angular CRUD tests',
-      description: 'Verify POST /api/tasks call',
-      status: 'IN_PROGRESS',
-      priority: 'MEDIUM',
-      dueDate: '2026-12-15',
-    });
-
-    app.submitForm();
-
-    const postReq = httpMock.expectOne('/api/tasks');
-    expect(postReq.request.method).toBe('POST');
-    expect(postReq.request.body.title).toBe('Add Angular CRUD tests');
-
-    const created: Task = {
-      id: 2,
-      title: 'Add Angular CRUD tests',
-      description: 'Verify POST /api/tasks call',
-      status: 'IN_PROGRESS',
-      priority: 'MEDIUM',
-      dueDate: '2026-12-15',
-      createdAt: '2026-12-04T11:00:00Z',
-      updatedAt: '2026-12-04T11:00:00Z',
-    };
-    postReq.flush(created);
-
-    const reloadReq = httpMock.expectOne('/api/tasks');
-    reloadReq.flush([created, ...sampleTasks]);
-
-    await fixture.whenStable();
+    app.i18n.setLang('en');
     fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Differential Eq');
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Add Angular CRUD tests');
+    app.i18n.setLang('km');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('សមីការឌីផេរ៉ង់ស្យែល');
   });
 });
