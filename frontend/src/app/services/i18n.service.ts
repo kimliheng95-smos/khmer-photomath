@@ -12,6 +12,7 @@ export type TranslationKey =
   | 'grade12Badge'
   | 'navScan'
   | 'navKeyboard'
+  | 'navPhysics'
   | 'navHistory'
   | 'navSaved'
   | 'backendOnline'
@@ -100,6 +101,7 @@ const DICTIONARY: Record<TranslationKey, { km: string; en: string }> = {
   },
   navScan: { km: 'ស្កេនរូបភាព', en: 'Scan & Upload' },
   navKeyboard: { km: 'ក្តារចុចគណិត', en: 'Math Keyboard' },
+  navPhysics: { km: 'រូបវិទ្យា', en: 'Physics' },
   navHistory: { km: 'ប្រវត្តិ', en: 'History' },
   navSaved: { km: 'បានរក្សាទុក', en: 'Saved' },
   backendOnline: { km: 'ភ្ជាប់ PostgreSQL រួចរាល់', en: 'PostgreSQL Connected' },

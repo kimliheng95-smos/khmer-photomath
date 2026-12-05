@@ -71,3 +71,22 @@
 .animate-scan-beam {
   animation: scan-beam 2.4s ease-in-out infinite;
 }
+
+.phys-vec {
+  position: relative;
+  display: inline-block;
+  padding-top: 0.32em;
+  line-height: 1.1;
+}
+
+.phys-vec::before {
+  content: '→';
+  position: absolute;
+  top: -0.18em;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.65em;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}

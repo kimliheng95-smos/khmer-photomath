@@ -58,6 +58,17 @@
         </a>
 
         <a
+          routerLink="/physics"
+          routerLinkActive="bg-white text-angkor-900 shadow-2xs"
+          class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:text-angkor-900"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          {{ i18n.t('navPhysics') }}
+        </a>
+
+        <a
           routerLink="/history"
           routerLinkActive="bg-white text-angkor-900 shadow-2xs"
           class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:text-angkor-900"
@@ -209,7 +220,7 @@
   <!-- Mobile Bottom Navigation -->
   <nav
     aria-label="Mobile navigation"
-    class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur-md md:hidden"
+    class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur-md md:hidden"
   >
     <a
       routerLink="/scan"
@@ -233,6 +244,17 @@
         <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8" stroke-linecap="round" />
       </svg>
       <span>{{ i18n.t('navKeyboard') }}</span>
+    </a>
+
+    <a
+      routerLink="/physics"
+      routerLinkActive="text-angkor-800 bg-angkor-50"
+      class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-slate-500"
+    >
+      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span>{{ i18n.t('navPhysics') }}</span>
     </a>
 
     <a

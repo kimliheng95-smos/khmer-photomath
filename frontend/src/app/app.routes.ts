@@ -13,6 +13,11 @@ export const routes: Routes = [
       import('./pages/keyboard-page.component').then((m) => m.KeyboardPageComponent),
   },
   {
+    path: 'physics',
+    loadComponent: () =>
+      import('./pages/physics-page.component').then((m) => m.PhysicsPageComponent),
+  },
+  {
     path: 'history',
     loadComponent: () =>
       import('./pages/history-page.component').then((m) => m.HistoryPageComponent),
