@@ -34,7 +34,7 @@ public class MathProblem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 500)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String expression;
 
     @Enumerated(EnumType.STRING)
@@ -45,7 +45,7 @@ public class MathProblem {
     @Column(nullable = false, length = 30)
     private MathTopic topic = MathTopic.LIMIT;
 
-    @Column(nullable = false, length = 500)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String result;
 
     @ElementCollection(fetch = FetchType.EAGER)

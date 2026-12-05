@@ -43,6 +43,40 @@ export interface MathGraphData {
   yMax: number;
 }
 
+export interface AiGraphCurve {
+  label?: string | null;
+  expr?: string | null;
+  xExpr?: string | null;
+  yExpr?: string | null;
+  tMin?: number | null;
+  tMax?: number | null;
+  style?: 'curve' | 'asymptote' | 'tangent' | string | null;
+}
+
+export interface AiGraphVertical {
+  label?: string | null;
+  x?: number | null;
+  style?: string | null;
+}
+
+export interface AiGraphPoint {
+  label?: string | null;
+  x?: number | null;
+  y?: number | null;
+}
+
+/** AI-supplied "សង់ក្រាប" plot specification (drawn by FunctionPlotComponent). */
+export interface AiGraphSpec {
+  title?: string | null;
+  xMin?: number | null;
+  xMax?: number | null;
+  yMin?: number | null;
+  yMax?: number | null;
+  curves?: AiGraphCurve[] | null;
+  verticals?: AiGraphVertical[] | null;
+  points?: AiGraphPoint[] | null;
+}
+
 export interface MathProblem {
   id: number;
   expression: string;
@@ -55,6 +89,7 @@ export interface MathProblem {
   createdAt: string;
   updatedAt: string;
   graph?: MathGraphData | null;
+  plot?: AiGraphSpec | null;
   aiPowered?: boolean;
   chapterSectionKm?: string;
   chapterSectionEn?: string;
@@ -85,6 +120,7 @@ export interface MathAiAnalyzeResponse {
   result: string;
   confidence: number;
   steps: MathStep[];
+  graph?: AiGraphSpec | null;
 }
 
 export interface MathAiStatusResponse {

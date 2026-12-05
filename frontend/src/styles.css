@@ -124,6 +124,14 @@
   line-height: 1.6;
 }
 
+.math-katex-block .katex .mtable {
+  margin-block: 0.35rem;
+}
+
+.math-katex-block .katex .arraycolsep {
+  width: 0.65em;
+}
+
 .math-katex-hero .katex {
   font-size: 1.18em;
   color: inherit;

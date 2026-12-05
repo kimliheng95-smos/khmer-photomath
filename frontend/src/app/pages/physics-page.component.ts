@@ -23,6 +23,7 @@ import {
         <app-physics-scanner
           (problemDetected)="onProblemDetected($event)"
           (aiSolutionDetected)="onAiSolutionDetected($event)"
+          (subjectRejected)="onSubjectRejected($event)"
         />
 
         <!-- Manual Formula Calculator Card -->
@@ -144,7 +145,27 @@ import {
       </div>
 
       <!-- Right Column (6 cols): Solution Viewer matching Math Scan Page -->
-      <div class="lg:col-span-6">
+      <div class="space-y-4 lg:col-span-6">
+        @if (subjectAlertKm() || subjectAlertEn()) {
+          <div
+            role="alert"
+            class="rounded-2xl border-2 border-rose-300 bg-rose-50/95 p-4 text-sm text-rose-950 shadow-xs"
+          >
+            <div class="flex items-start gap-3">
+              <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-200 font-extrabold text-rose-800">
+                !
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="font-bold text-rose-950">
+                  {{ i18n.lang() === 'km' ? 'នេះមិនមែនជាលំហាត់រូបវិទ្យាទេ!' : "This isn't a Physics problem!" }}
+                </p>
+                <p class="mt-1 text-xs leading-relaxed text-rose-900">
+                  {{ i18n.lang() === 'km' ? subjectAlertKm() : subjectAlertEn() }}
+                </p>
+              </div>
+            </div>
+          </div>
+        }
         <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
           @if (solution(); as sol) {
             <!-- Dark Angkor Blue Header -->
@@ -300,6 +321,8 @@ export class PhysicsPageComponent {
   readonly inputValues = signal<Record<string, number>>(this.buildDefaults(PHYSICS_FORMULAS[0]));
   readonly solution = signal<PhysicsSolution | null>(null);
   readonly errorMessage = signal<string | null>(null);
+  readonly subjectAlertKm = signal<string | null>(null);
+  readonly subjectAlertEn = signal<string | null>(null);
   readonly copied = signal(false);
 
   readonly activeProblemDisplay = signal<string>('');
@@ -347,10 +370,18 @@ export class PhysicsPageComponent {
     this.solve();
   }
 
+  onSubjectRejected(event: { messageKm: string; messageEn: string }): void {
+    this.subjectAlertKm.set(event.messageKm);
+    this.subjectAlertEn.set(event.messageEn);
+    this.errorMessage.set(null);
+  }
+
   onAiSolutionDetected(event: {
     result: PhysicsAiResult;
     source: 'CAMERA' | 'UPLOAD';
   }): void {
+    this.subjectAlertKm.set(null);
+    this.subjectAlertEn.set(null);
     const { result, source } = event;
     this.activeProblemDisplay.set(result.problemText || result.equation);
     this.detectedSource.set(source);

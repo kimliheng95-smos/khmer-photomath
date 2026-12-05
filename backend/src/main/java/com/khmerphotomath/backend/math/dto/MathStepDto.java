@@ -6,20 +6,20 @@ import jakarta.validation.constraints.Size;
 
 public record MathStepDto(
         @NotBlank(message = "Khmer step title is required")
-        @Size(max = 250)
+        @Size(max = 1000)
         String titleKm,
 
         @NotBlank(message = "English step title is required")
-        @Size(max = 250)
+        @Size(max = 1000)
         String titleEn,
 
-        @Size(max = 1000)
+        @Size(max = 10000)
         String detailKm,
 
-        @Size(max = 1000)
+        @Size(max = 10000)
         String detailEn,
 
-        @Size(max = 500)
+        @Size(max = 20000)
         String mathExpression
 ) {
     public static MathStepDto from(MathStep step) {

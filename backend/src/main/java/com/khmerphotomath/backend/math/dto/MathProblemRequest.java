@@ -12,7 +12,7 @@ import java.util.List;
 
 public record MathProblemRequest(
         @NotBlank(message = "Expression is required")
-        @Size(max = 500, message = "Expression must be at most 500 characters")
+        @Size(max = 10000, message = "Expression must be at most 10000 characters")
         String expression,
 
         InputSource inputSource,
@@ -20,7 +20,7 @@ public record MathProblemRequest(
         MathTopic topic,
 
         @NotBlank(message = "Result is required")
-        @Size(max = 500, message = "Result must be at most 500 characters")
+        @Size(max = 10000, message = "Result must be at most 10000 characters")
         String result,
 
         List<@Valid MathStepDto> steps,

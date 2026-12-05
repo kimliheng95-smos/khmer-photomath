@@ -102,10 +102,18 @@ class MathAiControllerIntegrationTest {
         assertTrue(prompt.contains("A·x²·e^(αx)"));
         assertTrue(prompt.contains("Variation of parameters"));
 
-        // Function Study §31–§35
+        // Function Study (part-1.pdf ផ្នែកទី១ & §31–§35)
         assertTrue(prompt.contains("ប្លង់សិក្សាអនុគមន៍"));
-        assertTrue(prompt.contains("f(2a − x) + f(x) = 2b"));
+        assertTrue(prompt.contains("f(2a-x)+f(x)=2b"));
         assertTrue(prompt.contains("f''(x) = 0"));
+        assertTrue(prompt.contains("តារាងអថេរភាព"));
+        assertTrue(prompt.contains("ច្បាប់បំលែងកូអរដោនេ"));
+        assertTrue(prompt.contains("\\begin{cases}"));
+        assertTrue(prompt.contains("\\begin{array}{c|ccccc}"));
+        assertTrue(prompt.contains("\\nearrow"));
+        assertTrue(prompt.contains("\\searrow"));
+        assertTrue(prompt.contains("វិធីសាស្ត្របំពេញតួខ្វះចន្លោះ"));
+        assertTrue(prompt.contains("ទ្រឹស្តីបទនគរបាល"));
 
         // Conics & 3D Geometry §13–§36
         assertTrue(prompt.contains("(y−k)²=4p(x−h)"));
@@ -114,14 +122,26 @@ class MathAiControllerIntegrationTest {
         assertTrue(prompt.contains("V_ABCD = (1/6)|(AB⃗ × AC⃗)·AD⃗|"));
         assertTrue(prompt.contains("d(M,(P))"));
 
-        // Probability §1–§12
+        // Exam-style conic & graph sketch formats
+        assertTrue(prompt.contains("EXAM-STYLE CONIC SOLUTION FORMAT"));
+        assertTrue(prompt.contains("រកកូអរដោនេនៃ"));
+        assertTrue(prompt.contains("EXAM-STYLE TANGENT & GRAPH SKETCH"));
+        assertTrue(prompt.contains("GRAPH PICTURE RULE"));
+        assertTrue(prompt.contains("\"xExpr\": \"4 + 5*cos(t)\""));
+
+        // Probability (100-problem Grade 12 PDF & §1–§12)
+        assertTrue(prompt.contains("តាមរូបមន្តគោលនៃប្រូបាប"));
+        assertTrue(prompt.contains("ចំនួនករណីអាច"));
+        assertTrue(prompt.contains("ចំនួនករណីស្រប"));
+        assertTrue(prompt.contains("ព្រឹត្តិការណ៍ផ្ទុយគ្នា"));
+        assertTrue(prompt.contains("តាមរូបមន្តផលគុណនៃប្រូបាប"));
         assertTrue(prompt.contains("Bayes' Theorem"));
         assertTrue(prompt.contains("Bin(n,p)"));
         assertTrue(prompt.contains("68%/95%/99.73%"));
 
         // Limits, Derivatives, Integrals & KaTeX LaTeX formatting
         assertTrue(prompt.contains("L'Hôpital"));
-        assertTrue(prompt.contains("(xˣ)'=xˣ(1+ln x)"));
+        assertTrue(prompt.contains("(x^x)'=x^x(1+\\ln x)"));
         assertTrue(prompt.contains("Partial fractions"));
         assertTrue(prompt.contains("Tabular method"));
         assertTrue(prompt.contains("\\frac{numerator}{denominator}"));
@@ -177,5 +197,42 @@ class MathAiControllerIntegrationTest {
         assertTrue(parsed.steps().get(0).mathExpression().contains("\n"));
         assertTrue(parsed.steps().get(0).mathExpression().contains("\\neq"));
         assertTrue(parsed.steps().get(0).mathExpression().contains("\\beta"));
+
+        // Verify part-1.pdf variation table arrows (\nearrow, \searrow), \begin{cases}, \hline, \forall
+        String tableJson = """
+                {
+                  "grade12": true,
+                  "scopeMessageKm": "",
+                  "scopeMessageEn": "",
+                  "topic": "FUNCTION",
+                  "chapterSectionKm": "សិក្សាអនុគមន៍",
+                  "chapterSectionEn": "Function Study",
+                  "titleKm": "តារាងអថេរភាព",
+                  "titleEn": "Variation table",
+                  "expression": "$y = \\sqrt{3+x} + \\sqrt{6-x}$",
+                  "formulaUsed": "$\\forall x \\in [-3, 6]$",
+                  "result": "$I = [3, 3\\sqrt{2}]$",
+                  "confidence": 98,
+                  "steps": [
+                    {
+                      "titleKm": "តារាងអថេរភាព",
+                      "titleEn": "Variation table",
+                      "detailKm": "សង់តារាងអថេរភាព",
+                      "detailEn": "Draw variation table",
+                      "mathExpression": "តារាងអថេរភាព : $\\begin{array}{c|ccccc} x & -3 & & 3/2 & & 6 \\hline y' & & + & 0 & - & \\hline y & 3 & \\nearrow & 3\\sqrt{2} & \\searrow & 3 \\end{array}$\\nដូចនេះ : $I = [3, 3\\sqrt{2}]$"
+                    }
+                  ]
+                }
+                """.replace("\\\\", "\\");
+
+        String repairedTable = MathAiService.repairLatexJsonEscapes(tableJson);
+        MathAnalyzeResponse parsedTable = objectMapper.readValue(repairedTable, MathAnalyzeResponse.class);
+        String tableExpr = parsedTable.steps().get(0).mathExpression();
+        assertTrue(tableExpr.contains("\\begin{array}"));
+        assertTrue(tableExpr.contains("\\nearrow"));
+        assertTrue(tableExpr.contains("\\searrow"));
+        assertTrue(tableExpr.contains("\\hline"));
+        assertTrue(tableExpr.contains("\nដូចនេះ :"));
+        assertTrue(parsedTable.formulaUsed().contains("\\forall"));
     }
 }

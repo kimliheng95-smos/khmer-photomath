@@ -206,7 +206,18 @@ export class ScannerPanelComponent implements OnDestroy {
         this.detectedPreviewLatex.set(saved.expression);
         this.detectedExpression.set(latexToReadableMath(saved.expression));
         this.detectedConfidence.set(saved.confidence ?? 96);
-      } else if (!this.history.isOutOfGrade12Scope()) {
+      } else if (this.history.isOutOfGrade12Scope()) {
+        this.detectedExpression.set('');
+        this.detectedPreviewLatex.set('');
+        this.detectedConfidence.set(null);
+        const msg =
+          this.i18n.lang() === 'km'
+            ? this.history.scopeCustomMessageKm() ||
+              'នេះមិនមែនជាលំហាត់គណិតវិទ្យាទេ! សូមផ្ទុករូបភាព ឬបញ្ចូលលំហាត់គណិតវិទ្យាប៉ុណ្ណោះ។'
+            : this.history.scopeCustomMessageEn() ||
+              "This isn't a Math problem! Please upload or enter a Math problem only.";
+        this.aiNotice.set(msg);
+      } else {
         // Keep detected input editable for instant offline fallback if AI is not configured
         if (!this.detectedExpression().trim() && fallbackExpression) {
           this.detectedPreviewLatex.set(fallbackExpression);

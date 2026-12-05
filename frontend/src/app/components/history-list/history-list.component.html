@@ -92,12 +92,12 @@
                     </span>
                   </div>
 
-                  <p class="font-math mt-2 text-sm font-semibold text-slate-800 break-words">
-                    {{ i18n.formatDigits(item.expression) }}
-                  </p>
-                  <p class="font-math mt-1 text-base font-bold text-angkor-800 break-words">
-                    = {{ i18n.formatDigits(item.result) }}
-                  </p>
+                  <div class="mt-2 text-sm font-semibold text-slate-800 break-words">
+                    <app-math-display [content]="item.expression" [displayStyle]="false" />
+                  </div>
+                  <div class="mt-1 text-sm font-bold text-angkor-800 break-words">
+                    <app-math-display [content]="item.result" [displayStyle]="false" />
+                  </div>
                   <p class="mt-1.5 text-[11px] text-slate-400">
                     {{ item.createdAt | date: 'medium' }}
                   </p>

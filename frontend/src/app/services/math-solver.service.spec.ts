@@ -120,4 +120,46 @@ describe('MathSolverService (Grade 12 Rules & 65-Page PDF Formula Book)', () => 
     const readable = latexToReadableMath('$A = \\lim_{x \\to 3} \\frac{x^3 - 5x - 12}{2x^2 - 5x - 3}$');
     expect(readable).toBe('A = lim(x->3) (x^3 - 5x - 12)/(2x^2 - 5x - 3)');
   });
+
+  it('6. renders part-1.pdf cases systems and variation tables with diagonal arrows via KaTeX', () => {
+    const casesText =
+      'អនុគមន៍មានន័យពេល : $\\begin{cases} 3 + x \\geq 0 \\\\ 6 - x \\geq 0 \\end{cases} \\Leftrightarrow -3 \\leq x \\leq 6$';
+    const casesHtml = renderRichMathHtml(casesText, true);
+    expect(casesHtml).toContain('katex-html');
+    expect(casesHtml).toContain('mtable');
+    expect(casesHtml).not.toContain('katex-mathml');
+
+    const multilineVariationTable = [
+      'តារាងអថេរភាព :',
+      '$\\begin{array}{c|ccccc}',
+      'x & -3 & & \\frac{3}{2} & & 6 \\\\ \\hline',
+      "y' & & + & 0 & - & \\\\ \\hline",
+      'y & 3 & \\nearrow & 3\\sqrt{2} & \\searrow & 3',
+      '\\end{array}$',
+      'ដូចនេះ : $I = [3, 3\\sqrt{2}]$',
+    ].join('\n');
+    const tableHtml = renderRichMathHtml(multilineVariationTable, true);
+    expect(tableHtml).toContain('katex-html');
+    expect(tableHtml).toContain('mtable');
+    expect(tableHtml).toContain('↗');
+    expect(tableHtml).toContain('↘');
+    expect(tableHtml).not.toContain('katex-mathml');
+  });
+
+  it('7. renders Grade 12 Probability textbook combinations, complements & conditional formulas via KaTeX', () => {
+    const probSolution = [
+      'តាមរូបមន្តគោលនៃប្រូបាប : $P(A) = \\frac{n(A)}{n(S)}$',
+      'ចំនួនករណីអាច : $n(S) = C(16, 3) = \\frac{16!}{3!13!} = 560$',
+      'ចំនួនករណីស្រប : $n(A) = C(4, 1)C(12, 2) = 264$',
+      'ប្រូបាបមានលក្ខខណ្ឌ : $P(A / B) = \\frac{P(A \\cap B)}{P(B)}$ និង $P(\\overline{A}) = 1 - P(A)$',
+      'ដូចនេះ : $P(A) = \\frac{264}{560} = \\frac{33}{70}$',
+    ].join('\n');
+
+    const probHtml = renderRichMathHtml(probSolution, true);
+    expect(probHtml).toContain('katex-html');
+    expect(probHtml).toContain('mfrac');
+    expect(probHtml).toContain('តាមរូបមន្តគោលនៃប្រូបាប');
+    expect(probHtml).toContain('ចំនួនករណីអាច');
+    expect(probHtml).not.toContain('katex-mathml');
+  });
 });

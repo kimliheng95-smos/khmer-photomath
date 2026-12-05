@@ -318,6 +318,11 @@ export class PhysicsScannerComponent implements OnDestroy {
     source: 'CAMERA' | 'UPLOAD';
   }>();
 
+  readonly subjectRejected = output<{
+    messageKm: string;
+    messageEn: string;
+  }>();
+
   @ViewChild('videoElement') videoElement?: ElementRef<HTMLVideoElement>;
 
   readonly activeTab = signal<'upload' | 'camera'>('upload');
@@ -503,6 +508,19 @@ export class PhysicsScannerComponent implements OnDestroy {
       next: (result) => {
         this.scanning.set(false);
         this.scanSub = null;
+        if (result.physics === false) {
+          this.detectedText.set('');
+          this.detectedConfidence.set(null);
+          const msgKm =
+            result.scopeMessageKm ||
+            'នេះមិនមែនជាលំហាត់រូបវិទ្យាទេ! សូមផ្ទុករូបភាពលំហាត់រូបវិទ្យាប៉ុណ្ណោះ។';
+          const msgEn =
+            result.scopeMessageEn ||
+            "This isn't a Physics problem! Please upload a Physics problem only.";
+          this.aiError.set(this.i18n.lang() === 'km' ? msgKm : msgEn);
+          this.subjectRejected.emit({ messageKm: msgKm, messageEn: msgEn });
+          return;
+        }
         this.detectedText.set(result.problemText || result.equation);
         this.detectedConfidence.set(result.confidence || 95);
         this.aiSolutionDetected.emit({ result, source });
