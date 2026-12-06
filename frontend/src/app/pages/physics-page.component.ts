@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { PhysicsScannerComponent } from '../components/physics-scanner/physics-scanner.component';
 import { I18nService } from '../services/i18n.service';
+import { renderRichMathHtml } from '../utils/math-latex.util';
 import {
   PHYSICS_CHAPTERS,
   PHYSICS_FORMULAS,
@@ -485,6 +486,16 @@ export class PhysicsPageComponent {
 
   formatPhysicsHtml(raw: string): SafeHtml {
     if (!raw) return '';
+
+    // If the text contains LaTeX delimiters ($...$) or commands (\frac, \lim, \sqrt, etc.), render via KaTeX
+    if (
+      /\$[\s\S]+?\$|\\\([\s\S]+?\\\)|\\(?:frac|lim|int|sqrt|sin|cos|tan|cdot|times|pi|Delta|Omega|lambda|omega|mu|rho|tau|phi|Phi|theta|left|right)\b/.test(
+        raw,
+      )
+    ) {
+      return this.sanitizer.bypassSecurityTrustHtml(renderRichMathHtml(raw, true));
+    }
+
     let html = raw
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')

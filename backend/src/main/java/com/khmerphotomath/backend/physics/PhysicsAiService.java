@@ -5,6 +5,7 @@ import com.khmerphotomath.backend.physics.dto.PhysicsAnalyzeResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -27,7 +28,9 @@ public class PhysicsAiService {
             @Value("${PHYSICS_GEMINI_API_KEY:}") String physicsGeminiApiKey,
             @Value("${PHYSICS_GEMINI_MODEL:gemini-3.5-flash}") String physicsGeminiModel
     ) {
-        this.restClient = RestClient.create();
+        this.restClient = RestClient.builder()
+                .requestFactory(new JdkClientHttpRequestFactory())
+                .build();
         this.objectMapper = objectMapper;
         this.geminiApiKey = physicsGeminiApiKey == null ? "" : physicsGeminiApiKey.trim();
         this.geminiModel = (physicsGeminiModel == null || physicsGeminiModel.isBlank())

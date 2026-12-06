@@ -486,11 +486,45 @@ export class PhysicsScannerComponent implements OnDestroy {
     this.activeSampleId.set(null);
     const reader = new FileReader();
     reader.onload = () => {
-      const dataUrl = String(reader.result);
-      this.previewImageUrl.set(dataUrl);
-      this.analyzeWithAi(dataUrl, 'UPLOAD');
+      const rawDataUrl = String(reader.result);
+      this.previewImageUrl.set(rawDataUrl);
+      this.compressImageDataUrl(rawDataUrl, 1400, 0.85).then((optimized) => {
+        this.analyzeWithAi(optimized, 'UPLOAD');
+      });
     };
     reader.readAsDataURL(file);
+  }
+
+  private compressImageDataUrl(
+    dataUrl: string,
+    maxDimension: number,
+    quality: number,
+  ): Promise<string> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const { width, height } = img;
+        if (width <= maxDimension && height <= maxDimension && dataUrl.length < 350_000) {
+          resolve(dataUrl);
+          return;
+        }
+        const scale = Math.min(1, maxDimension / Math.max(width, height));
+        const targetW = Math.max(1, Math.round(width * scale));
+        const targetH = Math.max(1, Math.round(height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
   }
 
   private analyzeWithAi(dataUrl: string, source: 'CAMERA' | 'UPLOAD'): void {
