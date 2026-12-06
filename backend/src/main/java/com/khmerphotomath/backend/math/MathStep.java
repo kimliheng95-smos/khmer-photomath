@@ -14,19 +14,19 @@ import lombok.Setter;
 @AllArgsConstructor
 public class MathStep {
 
-    @Column(name = "title_km", nullable = false, length = 250)
+    @Column(name = "title_km", nullable = false, columnDefinition = "TEXT")
     private String titleKm;
 
-    @Column(name = "title_en", nullable = false, length = 250)
+    @Column(name = "title_en", nullable = false, columnDefinition = "TEXT")
     private String titleEn;
 
-    @Column(name = "detail_km", length = 1000)
+    @Column(name = "detail_km", columnDefinition = "TEXT")
     private String detailKm;
 
-    @Column(name = "detail_en", length = 1000)
+    @Column(name = "detail_en", columnDefinition = "TEXT")
     private String detailEn;
 
-    @Column(name = "math_expression", length = 500)
+    @Column(name = "math_expression", columnDefinition = "TEXT")
     private String mathExpression;
 }
 

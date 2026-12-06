@@ -93,7 +93,7 @@ public class MathAiService {
         Map<String, Object> body = Map.of(
                 "contents", List.of(Map.of("parts", parts)),
                 "generationConfig", Map.of(
-                        "temperature", 0.15,
+                        "temperature", 0.05,
                         "maxOutputTokens", 8192,
                         "responseMimeType", "application/json"
                 )
@@ -103,18 +103,43 @@ public class MathAiService {
                 + geminiModel + ":generateContent?key=" + geminiApiKey;
 
         try {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> response = restClient.post()
-                    .uri(url)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(Map.class);
-
+            Map<String, Object> response = null;
+            int maxAttempts = 3;
+            for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+                try {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> r = restClient.post()
+                            .uri(url)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(body)
+                            .retrieve()
+                            .body(Map.class);
+                    response = r;
+                    break;
+                } catch (RestClientResponseException ex) {
+                    int code = ex.getStatusCode().value();
+                    if ((code == 503 || code == 429) && attempt < maxAttempts) {
+                        try {
+                            Thread.sleep(1500L * attempt);
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                        }
+                        continue;
+                    }
+                    throw ex;
+                }
+            }
             String jsonText = repairLatexJsonEscapes(extractCandidateText(response));
             MathAnalyzeResponse parsed = objectMapper.readValue(jsonText, MathAnalyzeResponse.class);
             return normalizeResponse(parsed, request.expression());
         } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().value() == 503) {
+                throw new ResponseStatusException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "សេវាកម្ម Gemini AI កំពុងមានអ្នកប្រើប្រាស់ច្រើនបណ្តោះអាសន្ន (503)។ សូមចុចសាកល្បងម្តងទៀតក្នុងពេលបន្តិចទៀត។",
+                        ex
+                );
+            }
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
                     "Gemini API error (" + ex.getStatusCode().value() + "): " + ex.getResponseBodyAsString(),
@@ -167,7 +192,8 @@ public class MathAiService {
                 raw.formulaUsed() == null ? "" : raw.formulaUsed().trim(),
                 raw.result() == null ? "" : raw.result().trim(),
                 confidence,
-                sanitizedSteps
+                sanitizedSteps,
+                raw.graph()
         );
     }
 
@@ -254,13 +280,13 @@ public class MathAiService {
                 continue;
             }
 
-            // Distinguish real JSON control escapes (\n, \t, \f, \r, \b) from LaTeX commands (\neq, \to, \frac, \right, \beta)
-            if (next == 'n' && !matchesLatexWord(json, i + 1, "neq", "not", "nabla", "nu")) {
+            // Distinguish real JSON control escapes (\n, \t, \f, \r, \b) from LaTeX commands (\neq, \nearrow, \to, \frac, \right, \begin, \beta)
+            if (next == 'n' && !matchesLatexWord(json, i + 1, "neq", "not", "nabla", "nu", "nearrow", "nwarrow", "nexists", "ni")) {
                 out.append("\\n");
                 i++;
                 continue;
             }
-            if (next == 't' && !matchesLatexWord(json, i + 1, "to", "tan", "tanh", "times", "theta", "text", "triangle", "tau", "top")) {
+            if (next == 't' && !matchesLatexWord(json, i + 1, "to", "tan", "tanh", "times", "theta", "text", "tfrac", "tilde", "triangle", "tau", "top")) {
                 out.append("\\t");
                 i++;
                 continue;
@@ -275,7 +301,7 @@ public class MathAiService {
                 i++;
                 continue;
             }
-            if (next == 'b' && !matchesLatexWord(json, i + 1, "beta", "bar", "binom", "begin", "big", "Big", "bigg", "bmatrix", "bot", "bullet")) {
+            if (next == 'b' && !matchesLatexWord(json, i + 1, "beta", "bar", "binom", "begin", "big", "Big", "bigg", "bmatrix", "boxed", "bmod", "backslash", "bot", "bullet")) {
                 out.append("\\b");
                 i++;
                 continue;

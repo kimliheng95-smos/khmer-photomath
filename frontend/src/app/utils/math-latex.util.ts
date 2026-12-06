@@ -2,7 +2,7 @@ import katex from 'katex';
 
 const KHMER_CHAR_RE = /[\u1780-\u17FF]/;
 const DELIMITED_MATH_RE = /(\$\$[\s\S]+?\$\$|\$(?:\\.|[^$\\])+\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\))/g;
-const RAW_LATEX_RE = /\\(?:frac|lim|int|sqrt|vec|sum|prod|sin|cos|tan|cot|ln|log|cdot|times|pm|infty|to|Rightarrow|Leftrightarrow|Delta|lambda|theta|pi|mu|sigma|mathbb|left|right)\b/;
+const RAW_LATEX_RE = /\\(?:frac|lim|int|sqrt|vec|sum|prod|sin|cos|tan|cot|ln|log|cdot|times|pm|infty|to|Rightarrow|Leftrightarrow|Delta|lambda|theta|pi|mu|sigma|mathbb|left|right|begin|end|hline|nearrow|searrow|forall|exists|emptyset|cap|cup|subset|subseteq|overline|bar|approx|binom)\b/;
 
 function escapeHtml(text: string): string {
   return text
@@ -38,7 +38,11 @@ export function renderRichMathHtml(raw: string, displayStyle = true): string {
   if (!raw || !raw.trim()) return '';
 
   // Put comma-separated multi-problem items like "$A = ...$, $B = ...$, $C = ...$" onto separate lines for readability
-  const normalized = raw.replace(/\$\s*,\s*(?=\$[A-Z]\s*=)/g, '$\n');
+  // Also collapse internal newlines inside delimited math blocks ($...$, $$...$$, \[...\], \(...\)) so multi-line
+  // \begin{cases}...\end{cases} or \begin{array}...\end{array} blocks never break across lines before KaTeX renders.
+  const collapsedMath = raw.replace(DELIMITED_MATH_RE, (block) => block.replace(/\r?\n/g, ' '));
+  DELIMITED_MATH_RE.lastIndex = 0;
+  const normalized = collapsedMath.replace(/\$\s*,\s*(?=\$[A-Z]\s*=)/g, '$\n');
   const lines = normalized.split(/\r?\n/);
   const renderedLines = lines.map((line) => renderLine(line, displayStyle));
   if (renderedLines.length === 1) {
@@ -77,9 +81,9 @@ function renderLine(line: string, displayStyle: boolean): string {
       .join('');
   }
 
-  // Extract optional leading textbook connector prefix (e.g. "យើងមាន :", "គេបាន :", "ដូចនេះ :", "1)")
+  // Extract optional leading textbook connector prefix (e.g. "សំរាយ :", "យើងមាន :", "ចំនួនករណីអាច :", "ករណីទី១ :", "ដូចនេះ :", "1)")
   const prefixMatch = trimmed.match(
-    /^((?:យើងមាន|តាង|ដោយ|គេបាន|នោះ|ដូចនេះ|តែ|កំណុំ|បន្ទាត់ប្រាប់ទិស\s*D|អ័ក្សឆ្លុះ|អាស៊ីមតូត|ចំណុចរបត់|ប្លង់|មាឌ|ចម្លើយ|វិធី|រូបមន្ត)\s*:\s*|\d+[).]\s*|[កខគឃង]\.\s*|#[0-9]+\s*:\s*)/,
+    /^((?:សំរាយ|អនុគមន៍មានន័យពេល|លក្ខខណ្ឌចាំបាច់|លក្ខខណ្ឌគ្រប់គ្រាន់|លក្ខខណ្ឌ|ករណីទី[១២៣៤៥0-9]+|វិធីទី[១២៣៤៥0-9]+|គណនាប្រូបាបនៃព្រឹត្តិការណ៍|រកប្រូបាបនៃព្រឹត្តិការណ៍|តាមរូបមន្តគោលនៃប្រូបាប|តាមរូបមន្តគោល|តាមរូបមន្តផលគុណនៃប្រូបាប|តាមរូបមន្ត|ចំនួនករណីអាច|ចំនួនករណីស្រប|តាងព្រឹត្តិការណ៍|សំណុំព្រឹត្តិការណ៍|លំហសំណាក|ព្រឹត្តិការណ៍|តាមសម្មតិកម្ម|សរុបមក|សម្គាល់|យើងមាន|យើងបាន|គេមាន|គេទាញ|នាំឱ្យ|នាំឲ្យ|តាង|ដោយ|គេបាន|ពេលនោះ|តាមនោះ|ម្យ៉ាងទៀត|ផ្ទៀងផ្ទាត់ឡើងវិញ|ផ្អែកលើតារាងអថេរភាព|តារាងអថេរភាព|តារាងសិក្សាសញ្ញា|ច្បាប់បំលែងកូអរដោនេ|ទំនាក់ទំនងវៀត|សន្និដ្ឋាន|នោះ|ដូចនេះ|តែ|កំណុំ|បន្ទាត់ប្រាប់ទិស\s*D|អ័ក្សឆ្លុះ|អាស៊ីមតូត|ចំណុចរបត់|ប្លង់|មាឌ|ចម្លើយ|វិធី|រូបមន្ត)\s*:\s*|\d+[).]\s*|[កខគឃង]\.\s*|#[0-9]+\s*:\s*)/,
   );
   const prefix = prefixMatch ? prefixMatch[1] : '';
   const body = prefix ? trimmed.slice(prefix.length).trim() : trimmed;

@@ -228,12 +228,12 @@ const DICTIONARY: Record<TranslationKey, { km: string; en: string }> = {
   cameraScans: { km: 'ស្កេនរូបភាព', en: 'Photo Scans' },
   solveErrorTitle: { km: 'មិនអាចដោះស្រាយបានទេ', en: 'Unable to solve expression' },
   grade12ScopeErrorTitle: {
-    km: 'ក្រៅកម្មវិធីសិក្សាថ្នាក់ទី១២',
-    en: 'Outside Grade 12 Curriculum Scope',
+    km: 'នេះមិនមែនជាលំហាត់គណិតវិទ្យាទេ!',
+    en: "This isn't a Math problem!",
   },
   grade12ScopeErrorBody: {
-    km: 'កម្មវិធីនេះដោះស្រាយតែមេរៀនថ្នាក់ទី១២ ប៉ុណ្ណោះ៖ លីមីត (lim), ប្រូបាប៊ីលីតេ (C, A, !, P), ចំនួនកុំផ្លិច (i, z), អាំងតេក្រាល (int), សមីការឌីផេរ៉ង់ស្យែល (y\', y\'\'), អនុគមន៍ (f(x), d/dx) និងធរណីមាត្រ (dist, dot, cross, plane, កោនិក)។',
-    en: 'This solver only supports the 7 Grade 12 lessons: Limits (lim), Probability (C, A, !, P), Complex Numbers (i, z), Integrals (int), Differential Equations (y\', y\'\'), Functions (f(x), d/dx), and Geometry (dist, dot, cross, plane, conics).',
+    km: 'នេះមិនមែនជាលំហាត់គណិតវិទ្យាថ្នាក់ទី១២ ទេ។ សូមបញ្ចូល ឬផ្ទុករូបភាពលំហាត់គណិតវិទ្យាថ្នាក់ទី១២ ប៉ុណ្ណោះ (លីមីត, ប្រូបាប៊ីលីតេ, កុំផ្លិច, អាំងតេក្រាល, ឌីផេរ៉ង់ស្យែល, អនុគមន៍, ធរណីមាត្រ)។',
+    en: "This isn't a Grade 12 Math problem. Please upload or enter a Grade 12 Math problem only (Limits, Probability, Complex Numbers, Integrals, Differential Equations, Functions, Geometry).",
   },
   tryKeyboardCta: { km: 'បើកក្តារចុចថ្នាក់ទី១២', en: 'Open Grade 12 Keyboard' },
   tryScanCta: { km: 'ស្កេនលំហាត់ថ្នាក់ទី១២', en: 'Open Scanner' },

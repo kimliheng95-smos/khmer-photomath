@@ -5,10 +5,11 @@ import { GRADE12_TOPICS, MathGraphData, MathProblem, MathTopic } from '../../mod
 import { I18nService } from '../../services/i18n.service';
 import { MathHistoryService } from '../../services/math-history.service';
 import { MathDisplayComponent } from '../math-display/math-display.component';
+import { FunctionPlotComponent } from '../function-plot/function-plot.component';
 
 @Component({
   selector: 'app-solution-viewer',
-  imports: [CommonModule, DatePipe, RouterLink, MathDisplayComponent],
+  imports: [CommonModule, DatePipe, RouterLink, MathDisplayComponent, FunctionPlotComponent],
   templateUrl: './solution-viewer.component.html',
 })
 export class SolutionViewerComponent {

@@ -5,13 +5,14 @@ import { RouterLink } from '@angular/router';
 import { GRADE12_TOPICS, MathProblem, MathTopic } from '../../models/math.model';
 import { I18nService } from '../../services/i18n.service';
 import { MathHistoryService } from '../../services/math-history.service';
+import { MathDisplayComponent } from '../math-display/math-display.component';
 import { SolutionViewerComponent } from '../solution-viewer/solution-viewer.component';
 
 type TopicFilter = MathTopic | 'ALL';
 
 @Component({
   selector: 'app-history-list',
-  imports: [CommonModule, DatePipe, FormsModule, RouterLink, SolutionViewerComponent],
+  imports: [CommonModule, DatePipe, FormsModule, RouterLink, SolutionViewerComponent, MathDisplayComponent],
   templateUrl: './history-list.component.html',
 })
 export class HistoryListComponent {

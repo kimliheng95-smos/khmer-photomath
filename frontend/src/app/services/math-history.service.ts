@@ -313,18 +313,18 @@ export class MathHistoryService {
     const fullSteps: MathStep[] = Array.isArray(res.steps) ? res.steps : [];
     const graph = this.solver.tryBuildGraph(fullExpression);
 
-    // Keep DB payload safely within PostgreSQL varchar limits while keeping full rich text in UI
+    // PostgreSQL columns are TEXT — keep full LaTeX intact without truncating mid-formula
     const dbRequest: MathProblemRequest = {
-      expression: this.truncate(fullExpression, 490),
+      expression: this.truncate(fullExpression, 9900),
       inputSource,
       topic,
-      result: this.truncate(fullResult, 490),
+      result: this.truncate(fullResult, 9900),
       steps: fullSteps.map((s) => ({
-        titleKm: this.truncate(s.titleKm || 'ជំហានដោះស្រាយ', 240),
-        titleEn: this.truncate(s.titleEn || 'Solution step', 240),
-        detailKm: this.truncate(s.detailKm || '', 990),
-        detailEn: this.truncate(s.detailEn || '', 990),
-        mathExpression: this.truncate(s.mathExpression || '', 490),
+        titleKm: this.truncate(s.titleKm || 'ជំហានដោះស្រាយ', 990),
+        titleEn: this.truncate(s.titleEn || 'Solution step', 990),
+        detailKm: this.truncate(s.detailKm || '', 9900),
+        detailEn: this.truncate(s.detailEn || '', 9900),
+        mathExpression: this.truncate(s.mathExpression || '', 19900),
       })),
       bookmarked: false,
       confidence: Math.max(0, Math.min(100, res.confidence || 96)),
@@ -336,6 +336,7 @@ export class MathHistoryService {
       result: fullResult,
       steps: fullSteps.length > 0 ? fullSteps : base.steps,
       graph,
+      plot: res.graph ?? null,
       aiPowered: true,
       chapterSectionKm: res.chapterSectionKm || undefined,
       chapterSectionEn: res.chapterSectionEn || undefined,

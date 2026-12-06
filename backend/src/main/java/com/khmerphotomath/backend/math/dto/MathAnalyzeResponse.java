@@ -17,7 +17,8 @@ public record MathAnalyzeResponse(
         String formulaUsed,
         String result,
         int confidence,
-        List<MathStepDto> steps
+        List<MathStepDto> steps,
+        MathGraphSpecDto graph
 ) {
 }
 

@@ -654,6 +654,9 @@ export const SAMPLE_PHYSICS_PROBLEMS: SamplePhysicsProblem[] = [
 ];
 
 export interface PhysicsAiResult {
+  physics?: boolean;
+  scopeMessageKm?: string;
+  scopeMessageEn?: string;
   chapter: PhysicsChapter;
   titleKm: string;
   titleEn: string;
